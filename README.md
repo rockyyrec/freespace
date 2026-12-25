@@ -8,7 +8,7 @@ UI dibangun dengan **Kotlin + Jetpack Compose**.
 
 ## Status
 
-Tahap fondasi (v0.1.0):
+Status saat ini (v0.2.0):
 
 - ✅ Aplikasi utama 64-bit (`app`, `arm64-v8a`) dengan Jetpack Compose
 - ✅ APK pendamping 32-bit (`support32`, `armeabi-v7a`)
@@ -23,7 +23,7 @@ Tahap fondasi (v0.1.0):
 - ✅ microG sebagai aplikasi virtual per space (diunduh dari rilis resmi
   microG, terverifikasi SHA-256), Play Services asli, atau tanpa Google
 
-Dokumen riset dan arsitektur: [docs/RESEARCH.md](docs/RESEARCH.md)
+Dokumen: [riset](docs/RESEARCH.md) • [arsitektur](docs/ARCHITECTURE.md) • [engine](docs/ENGINE.md)
 
 ## Struktur project
 

@@ -1,4 +1,4 @@
-package app.freespace
+package app.freespace.data
 
 import android.content.Context
 import app.freespace.engine.AppAbi
