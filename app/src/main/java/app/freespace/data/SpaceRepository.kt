@@ -47,11 +47,13 @@ class SpaceRepository(context: Context) {
         val mergedClones = mutableListOf<CloneApp>()
         val copyCounters = mutableMapOf<String, Int>()
         spaces.forEach { space ->
-            space.clones.forEach { clone ->
-                val copyNumber = (copyCounters[clone.packageName] ?: 0) + 1
-                copyCounters[clone.packageName] = copyNumber
-                mergedClones += clone.copy(copyNumber = copyNumber)
-            }
+            space.clones
+                .filterNot { it.packageName in GOOGLE_MANAGED_PACKAGES }
+                .forEach { clone ->
+                    val copyNumber = (copyCounters[clone.packageName] ?: 0) + 1
+                    copyCounters[clone.packageName] = copyNumber
+                    mergedClones += clone.copy(copyNumber = copyNumber)
+                }
         }
         val maxUserId = mergedClones.maxOfOrNull { it.userId } ?: 0
         return first.copy(
@@ -135,5 +137,9 @@ class SpaceRepository(context: Context) {
 
     private companion object {
         const val KEY_SPACES = "spaces_json"
+        val GOOGLE_MANAGED_PACKAGES = setOf(
+            "com.google.android.gms",
+            "com.android.vending"
+        )
     }
 }

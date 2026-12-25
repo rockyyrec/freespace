@@ -45,7 +45,8 @@ object MicroGInstaller {
 
     fun isInstalled(context: Context, userId: Int): Boolean =
         markerFile(context, userId).exists() &&
-            BlackBoxCore.get().isInstalled(GMS_PACKAGE, userId)
+            BlackBoxCore.get().isInstalled(GMS_PACKAGE, userId) &&
+            BlackBoxCore.get().isInstalled(VENDING_PACKAGE, userId)
 
     fun install(context: Context, userId: Int): Result<String> = runCatching {
         val core = BlackBoxCore.get()
@@ -71,6 +72,15 @@ object MicroGInstaller {
             check(result.success) {
                 result.msg ?: "Gagal menginstall ${artifact.fileName} ke clone"
             }
+        }
+
+        // Pastikan microG Services benar-benar terinstall; Companion
+        // tanpa Services akan menolak berjalan (standalone).
+        check(core.isInstalled(GMS_PACKAGE, userId)) {
+            "microG Services gagal terinstall di clone ini. Coba lagi ya."
+        }
+        check(core.isInstalled(VENDING_PACKAGE, userId)) {
+            "microG Companion gagal terinstall di clone ini. Coba lagi ya."
         }
 
         markerFile(context, userId).apply {

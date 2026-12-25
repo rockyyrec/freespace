@@ -33,6 +33,11 @@ class FreespaceApp : Application() {
                     override fun getHostPackageName(): String = base.packageName
                     override fun isHideRoot(): Boolean = false
                     override fun isEnableDaemonService(): Boolean = true
+
+                    // Tanpa splash LauncherActivity: membuka clone yang
+                    // sudah berjalan melanjutkan sesi/task sebelumnya,
+                    // bukan membuka sesi baru yang stuck di splash.
+                    override fun isEnableLauncherActivity(): Boolean = false
                     override fun isUseVpnNetwork(): Boolean = false
                     override fun isDisableFlagSecure(): Boolean = false
                     override fun requestInstallPackage(file: File?, userId: Int): Boolean = false

@@ -79,3 +79,17 @@ clone yang membutuhkan permission di luar daftar (mis. SMS atau telepon)
 tidak akan mendapatkannya. Selain itu freespace tidak lagi memakai
 QUERY_ALL_PACKAGES dan build CI menghasilkan APK release bertanda tangan
 kunci resmi, bukan debug key.
+
+## Catatan microG Companion dan sesi clone
+
+Di mode microG, `com.android.vending` di dalam clone adalah microG
+Companion (FakeStore). Karena PackageManager virtual mengembalikan
+signature host untuk `com.google.android.gms`, Companion mengira microG
+Services belum terinstall dan menolak dibuka standalone. Karena itu Play
+Store dan Play Services tidak ditawarkan untuk di-clone; keduanya dikelola
+mode Google, dan pengaturan microG dibuka lewat menu clone.
+
+LauncherActivity splash bawaan BlackBox dimatikan
+(`isEnableLauncherActivity() = false`) agar membuka clone yang sudah
+berjalan melanjutkan task/sesi sebelumnya, bukan membuka sesi baru yang
+stuck di splash screen.

@@ -62,6 +62,11 @@ class FreespaceState(
 
     /** Menambah satu salinan clone; maksimal 5 salinan per aplikasi. */
     fun addClone(app: InstalledApp, onAdded: () -> Unit = {}) {
+        if (app.packageName in InstalledAppsRepository.GOOGLE_MANAGED_PACKAGES) {
+            message = "Play Store dan Play Services dikelola lewat mode Google " +
+                "di Pengaturan, tidak perlu di-clone."
+            return
+        }
         val count = space.cloneCount(app.packageName)
         if (count >= Space.MAX_COPIES_PER_APP) {
             message = "${app.label} sudah di-clone ${Space.MAX_COPIES_PER_APP} kali " +

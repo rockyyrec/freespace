@@ -34,7 +34,8 @@ object InstalledAppsRepository {
                 val info: ApplicationInfo =
                     resolveInfo.activityInfo?.applicationInfo ?: return@mapNotNull null
                 if (info.packageName == context.packageName ||
-                    info.packageName == SUPPORT32_PACKAGE
+                    info.packageName == SUPPORT32_PACKAGE ||
+                    info.packageName in GOOGLE_MANAGED_PACKAGES
                 ) {
                     return@mapNotNull null
                 }
@@ -74,4 +75,10 @@ object InstalledAppsRepository {
     }
 
     const val SUPPORT32_PACKAGE = "app.freespace.support32"
+
+    /** Dikelola mode Google (microG/Play Services), bukan untuk di-clone. */
+    val GOOGLE_MANAGED_PACKAGES = setOf(
+        "com.google.android.gms",
+        "com.android.vending"
+    )
 }
