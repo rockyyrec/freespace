@@ -1,5 +1,12 @@
 package app.freespace.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
@@ -89,14 +96,26 @@ fun FreespaceApp() {
             if (state.busy) {
                 LinearProgressIndicator(modifier = Modifier.padding(horizontal = 20.dp))
             }
-            when (selectedTab) {
-                0 -> HomeScreen(
-                    state = state,
-                    onOpenSpaces = { selectedTab = 1 },
-                    onOpenApps = { selectedTab = 2 }
-                )
-                1 -> SpacesScreen(state = state)
-                else -> AppsScreen(state = state)
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    (fadeIn(tween(250)) + slideInHorizontally(tween(250)) { it / 24 })
+                        .togetherWith(
+                            fadeOut(tween(180)) +
+                                slideOutHorizontally(tween(180)) { -it / 24 }
+                        )
+                },
+                label = "tabTransition"
+            ) { tab ->
+                when (tab) {
+                    0 -> HomeScreen(
+                        state = state,
+                        onOpenSpaces = { selectedTab = 1 },
+                        onOpenApps = { selectedTab = 2 }
+                    )
+                    1 -> SpacesScreen(state = state)
+                    else -> AppsScreen(state = state)
+                }
             }
         }
     }

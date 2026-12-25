@@ -48,7 +48,7 @@ fun HomeScreen(
         item { Spacer(Modifier.height(8.dp)) }
         item {
             GradientHeader(
-                title = "Halo, santai aja 🌿",
+                title = "Halo, santai aja",
                 subtitle = "Clone aplikasi, atur Google per space, " +
                     "semua tetap rapi di freespace."
             )

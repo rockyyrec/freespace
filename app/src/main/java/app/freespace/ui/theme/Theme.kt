@@ -24,6 +24,8 @@ object FreespaceColors {
     val Mint = Color(0xFF5EEAD4)
     val MintDeep = Color(0xFF0F766E)
     val Violet = Color(0xFFA78BFA)
+    val Lavender = Color(0xFF7C3AED)
+    val MindfulGreen = Color(0xFF059669)
     val Sky = Color(0xFF7DD3FC)
     val Ink = Color(0xFF0B1220)
     val Slate = Color(0xFF111C2E)
@@ -57,23 +59,23 @@ private val DarkColors = darkColorScheme(
 )
 
 private val LightColors = lightColorScheme(
-    primary = FreespaceColors.MintDeep,
+    primary = FreespaceColors.Lavender,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFCCFBF1),
-    onPrimaryContainer = Color(0xFF04211C),
-    secondary = Color(0xFF7C5CD6),
+    primaryContainer = Color(0xFFEDE9FE),
+    onPrimaryContainer = Color(0xFF2A1650),
+    secondary = FreespaceColors.MindfulGreen,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFEDE9FE),
-    onSecondaryContainer = Color(0xFF2A1650),
+    secondaryContainer = Color(0xFFD1FAE5),
+    onSecondaryContainer = Color(0xFF04211C),
     tertiary = Color(0xFF0284C7),
-    background = FreespaceColors.Cloud,
-    onBackground = FreespaceColors.InkText,
+    background = Color(0xFFFAF5FF),
+    onBackground = Color(0xFF0F172A),
     surface = FreespaceColors.CloudCard,
-    onSurface = FreespaceColors.InkText,
-    surfaceVariant = Color(0xFFE7F0EE),
-    onSurfaceVariant = FreespaceColors.InkDim,
-    outline = Color(0xFFC7D8D3),
-    outlineVariant = Color(0xFFDCE9E5)
+    onSurface = Color(0xFF0F172A),
+    surfaceVariant = Color(0xFFF3EFFF),
+    onSurfaceVariant = Color(0xFF475569),
+    outline = Color(0xFFD9CCF5),
+    outlineVariant = Color(0xFFEFE7FC)
 )
 
 private val FreespaceShapes = Shapes(
