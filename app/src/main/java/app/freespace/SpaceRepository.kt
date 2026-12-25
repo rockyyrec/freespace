@@ -39,6 +39,7 @@ class SpaceRepository(context: Context) {
     private fun spaceToJson(space: Space): JSONObject = JSONObject().apply {
         put("id", space.id)
         put("name", space.name)
+        put("userId", space.userId)
         put("googleMode", space.googleMode.name)
         put(
             "microG",
@@ -71,6 +72,7 @@ class SpaceRepository(context: Context) {
         return Space(
             id = json.optString("id", UUID.randomUUID().toString()),
             name = json.optString("name", "Space"),
+            userId = json.optInt("userId", 0),
             googleMode = runCatching {
                 GoogleMode.valueOf(json.optString("googleMode"))
             }.getOrDefault(GoogleMode.MICROG),

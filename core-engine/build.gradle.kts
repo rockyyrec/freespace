@@ -22,4 +22,5 @@ android {
 
 dependencies {
     implementation(libs.androidx.core.ktx)
+    api(project(":Bcore"))
 }

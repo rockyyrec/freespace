@@ -5,13 +5,15 @@ import android.content.Context
 /**
  * Kontrak engine virtualisasi freespace.
  *
- * Implementasi engine (berbasis BlackBox/NewBlackbox) dipasang di belakang
- * interface ini setelah peninjauan kode pihak ketiga disetujui, supaya UI dan
- * manajemen space tidak bergantung langsung pada engine tertentu.
+ * Implementasi saat ini: [BlackBoxEngine] (basis BlackBox/NewBlackbox).
+ * Setiap [Space] dipetakan ke satu user virtual engine.
  */
 interface VirtualEngine {
     /** True bila engine virtualisasi sudah terintegrasi dan siap dipakai. */
     val isAvailable: Boolean
+
+    /** Memastikan user virtual untuk space ini sudah dibuat di engine. */
+    fun ensureUser(space: Space)
 
     /** Menginstall aplikasi terinstall di host ke dalam space. */
     fun installClone(context: Context, space: Space, packageName: String): Result<Unit>
@@ -24,41 +26,10 @@ interface VirtualEngine {
 
     /** Menghapus clone beserta datanya dari space. */
     fun removeClone(context: Context, space: Space, packageName: String): Result<Unit>
-}
 
-/** Engine placeholder selama integrasi BlackBox belum disetujui. */
-object PendingVirtualEngine : VirtualEngine {
-    override val isAvailable: Boolean = false
-
-    private fun pending(): Result<Unit> = Result.failure(
-        IllegalStateException(
-            "Engine virtualisasi belum terintegrasi. " +
-                "Clone sudah tercatat di space dan akan dapat dijalankan " +
-                "setelah integrasi engine selesai."
-        )
-    )
-
-    override fun installClone(
-        context: Context,
-        space: Space,
-        packageName: String
-    ): Result<Unit> = pending()
-
-    override fun importApk(
-        context: Context,
-        space: Space,
-        apkPaths: List<String>
-    ): Result<Unit> = pending()
-
-    override fun launchClone(
-        context: Context,
-        space: Space,
-        packageName: String
-    ): Result<Unit> = pending()
-
-    override fun removeClone(
-        context: Context,
-        space: Space,
-        packageName: String
-    ): Result<Unit> = pending()
+    /**
+     * Menerapkan mode Google space: microG, Play Services asli, atau tanpa
+     * Google. Mengembalikan pesan hasil untuk ditampilkan ke pengguna.
+     */
+    fun applyGoogleMode(context: Context, space: Space): Result<String>
 }

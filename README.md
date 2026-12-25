@@ -18,9 +18,10 @@ Tahap fondasi (v0.1.0):
 - ✅ Konfigurasi Google per space: microG / Play Services asli / tanpa Google
 - ✅ Pengaturan microG per space: akun, push (FCM), lokasi, registrasi perangkat
 - ✅ CI GitHub Actions membangun kedua APK
-- ⏳ Engine virtualisasi untuk benar-benar menjalankan clone
-  (rencana: basis BlackBox/NewBlackbox, setelah peninjauan kode pihak ketiga)
-- ⏳ microG sebagai aplikasi virtual di dalam space
+- ✅ Engine virtualisasi BlackBox terintegrasi: clone dapat diinstall dan
+  dijalankan per space (lihat [docs/ENGINE.md](docs/ENGINE.md))
+- ✅ microG sebagai aplikasi virtual per space (diunduh dari rilis resmi
+  microG, terverifikasi SHA-256), Play Services asli, atau tanpa Google
 
 Dokumen riset dan arsitektur: [docs/RESEARCH.md](docs/RESEARCH.md)
 

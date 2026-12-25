@@ -35,6 +35,8 @@ data class CloneApp(
 data class Space(
     val id: String,
     val name: String,
+    /** User virtual BlackBox yang menjadi wadah space ini. */
+    val userId: Int = 0,
     val googleMode: GoogleMode = GoogleMode.MICROG,
     val microG: MicroGConfig = MicroGConfig(),
     val clones: List<CloneApp> = emptyList()

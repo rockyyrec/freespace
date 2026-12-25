@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,9 +45,11 @@ import app.freespace.engine.AbiInspector
 import app.freespace.engine.AppAbi
 import app.freespace.engine.CloneApp
 import app.freespace.engine.GoogleMode
-import app.freespace.engine.PendingVirtualEngine
+import app.freespace.engine.BlackBoxEngine
+import app.freespace.engine.MicroGInstaller
 import app.freespace.engine.Space
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
@@ -79,6 +82,8 @@ private fun FreespaceApp() {
     var search by remember { mutableStateOf("") }
     var installedApps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
     var loadingApps by remember { mutableStateOf(true) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     val deviceAbi = remember { AbiInspector.deviceAbi() }
     val support32Installed = remember {
@@ -141,13 +146,14 @@ private fun FreespaceApp() {
                             "Pendamping 32-bit: " +
                                 if (support32Installed) "terinstall" else "belum terinstall"
                         )
-                        if (!PendingVirtualEngine.isAvailable) {
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                "Engine virtualisasi belum terintegrasi; " +
-                                    "space, clone, dan konfigurasi microG sudah dapat diatur."
-                            )
-                        }
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (busy) {
+                                "Engine BlackBox: sedang bekerja…"
+                            } else {
+                                "Engine BlackBox: siap"
+                            }
+                        )
                     }
                 }
             }
@@ -184,13 +190,75 @@ private fun FreespaceApp() {
                         space = selectedSpace,
                         onSpaceChange = ::updateSpace,
                         onLaunchClone = { clone ->
-                            val result = PendingVirtualEngine.launchClone(
-                                context,
-                                selectedSpace,
-                                clone.packageName
-                            )
-                            message = result.exceptionOrNull()?.message
-                                ?: "Menjalankan ${clone.label}…"
+                            busy = true
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    BlackBoxEngine.launchClone(
+                                        context,
+                                        selectedSpace,
+                                        clone.packageName
+                                    )
+                                }
+                                busy = false
+                                result.exceptionOrNull()?.let {
+                                    message = it.message ?: "Gagal menjalankan ${clone.label}"
+                                }
+                            }
+                        },
+                        onRemoveClone = { clone ->
+                            busy = true
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    BlackBoxEngine.removeClone(
+                                        context,
+                                        selectedSpace,
+                                        clone.packageName
+                                    )
+                                }
+                                updateSpace(
+                                    selectedSpace.copy(
+                                        clones = selectedSpace.clones.filterNot {
+                                            it.packageName == clone.packageName
+                                        }
+                                    )
+                                )
+                                busy = false
+                            }
+                        },
+                        onApplyGoogleMode = {
+                            busy = true
+                            message = if (selectedSpace.googleMode == GoogleMode.MICROG) {
+                                "Mengunduh dan menginstall microG ke ${selectedSpace.name}… " +
+                                    "Ini bisa memakan waktu dan data (±110 MB)."
+                            } else {
+                                "Menerapkan mode Google ke ${selectedSpace.name}…"
+                            }
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    BlackBoxEngine.applyGoogleMode(context, selectedSpace)
+                                }
+                                busy = false
+                                message = result.getOrElse {
+                                    it.message ?: "Gagal menerapkan mode Google"
+                                }
+                            }
+                        },
+                        onOpenMicroGSettings = {
+                            busy = true
+                            scope.launch {
+                                val result = withContext(Dispatchers.IO) {
+                                    BlackBoxEngine.launchClone(
+                                        context,
+                                        selectedSpace,
+                                        MicroGInstaller.GMS_PACKAGE
+                                    )
+                                }
+                                busy = false
+                                result.exceptionOrNull()?.let {
+                                    message = "microG belum terinstall di " +
+                                        "${selectedSpace.name}. Terapkan mode Google dulu ya."
+                                }
+                            }
                         }
                     )
                 }
@@ -242,16 +310,32 @@ private fun FreespaceApp() {
                                 } else if (space.clones.any { it.packageName == app.packageName }) {
                                     message = "${app.label} sudah ada di ${space.name}."
                                 } else {
-                                    updateSpace(
-                                        space.copy(
-                                            clones = space.clones + CloneApp(
-                                                packageName = app.packageName,
-                                                label = app.label,
-                                                abi = app.abi
+                                    busy = true
+                                    scope.launch {
+                                        val result = withContext(Dispatchers.IO) {
+                                            BlackBoxEngine.installClone(
+                                                context,
+                                                space,
+                                                app.packageName
                                             )
-                                        )
-                                    )
-                                    message = "${app.label} ditambahkan ke ${space.name}."
+                                        }
+                                        busy = false
+                                        if (result.isSuccess) {
+                                            updateSpace(
+                                                space.copy(
+                                                    clones = space.clones + CloneApp(
+                                                        packageName = app.packageName,
+                                                        label = app.label,
+                                                        abi = app.abi
+                                                    )
+                                                )
+                                            )
+                                            message = "${app.label} ter-clone ke ${space.name}."
+                                        } else {
+                                            message = result.exceptionOrNull()?.message
+                                                ?: "Gagal clone ${app.label}"
+                                        }
+                                    }
                                 }
                             }
                         ) {
@@ -283,8 +367,12 @@ private fun FreespaceApp() {
                     onClick = {
                         val space = Space(
                             id = UUID.randomUUID().toString(),
-                            name = name.ifBlank { "Space ${spaces.size + 1}" }
+                            name = name.ifBlank { "Space ${spaces.size + 1}" },
+                            userId = (spaces.maxOfOrNull { it.userId } ?: -1) + 1
                         )
+                        scope.launch(Dispatchers.IO) {
+                            BlackBoxEngine.ensureUser(space)
+                        }
                         updateSpaces(spaces + space)
                         selectedSpaceId = space.id
                         showAddSpace = false
@@ -313,7 +401,10 @@ private fun FreespaceApp() {
 private fun SpaceDetail(
     space: Space,
     onSpaceChange: (Space) -> Unit,
-    onLaunchClone: (CloneApp) -> Unit
+    onLaunchClone: (CloneApp) -> Unit,
+    onRemoveClone: (CloneApp) -> Unit,
+    onApplyGoogleMode: () -> Unit,
+    onOpenMicroGSettings: () -> Unit
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -372,6 +463,14 @@ private fun SpaceDetail(
             }
 
             Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onApplyGoogleMode) { Text("Terapkan mode Google") }
+                if (space.googleMode == GoogleMode.MICROG) {
+                    Button(onClick = onOpenMicroGSettings) { Text("Pengaturan microG") }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
             Text("Clone di space ini", fontWeight = FontWeight.Bold)
             if (space.clones.isEmpty()) {
                 Text("Belum ada clone. Pilih aplikasi di bawah untuk di-clone.")
@@ -390,17 +489,7 @@ private fun SpaceDetail(
                             )
                         }
                         TextButton(onClick = { onLaunchClone(clone) }) { Text("Buka") }
-                        TextButton(
-                            onClick = {
-                                onSpaceChange(
-                                    space.copy(
-                                        clones = space.clones.filterNot {
-                                            it.packageName == clone.packageName
-                                        }
-                                    )
-                                )
-                            }
-                        ) { Text("Hapus") }
+                        TextButton(onClick = { onRemoveClone(clone) }) { Text("Hapus") }
                     }
                 }
             }

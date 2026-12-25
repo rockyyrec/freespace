@@ -38,10 +38,17 @@ android {
     buildFeatures {
         compose = true
     }
+    packaging {
+        jniLibs {
+            // Engine virtualisasi membutuhkan native library terekstrak.
+            useLegacyPackaging = true
+        }
+    }
 }
 
 dependencies {
     implementation(project(":core-engine"))
+    implementation(project(":Bcore"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))

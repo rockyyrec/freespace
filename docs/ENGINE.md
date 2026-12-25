@@ -1,0 +1,69 @@
+# Engine Virtualisasi freespace
+
+## Basis
+
+Engine clone freespace memakai **BlackBox** dari project
+[ALEX5402/NewBlackbox](https://github.com/ALEX5402/NewBlackbox)
+(commit `89b5983`), yang merupakan kelanjutan dari Android-BlackBox /
+VirtualApp. Lisensi: Apache License 2.0 (lihat `LICENSE-BlackBox`).
+
+Modul yang di-vendor ke repo ini:
+
+| Modul | Isi |
+| --- | --- |
+| `Bcore` | Engine virtualisasi (Java + native C++), stub activity/service, PackageManager/ActivityManager virtual |
+| `black-reflection` | Akses hidden API Android |
+| `compiler` | Annotation processor untuk black-reflection |
+
+UI freespace tidak bergantung langsung pada BlackBox: semua akses engine
+lewat kontrak `VirtualEngine` di `core-engine`, diimplementasikan oleh
+`BlackBoxEngine`.
+
+## Pemetaan space
+
+Setiap space freespace = satu user virtual BlackBox (`Space.userId`).
+Clone diinstall dengan `installPackageAsUser(package, userId)` dan
+dijalankan dengan `launchApk(package, userId)`, sehingga data, akun, dan
+layanan Google terisolasi per space.
+
+Aplikasi utama (`app`, arm64-v8a) menjadi host clone 64-bit; APK
+pendamping (`support32`, armeabi-v7a) menjadi host clone 32-bit, karena
+satu proses Android hanya dapat berjalan dalam satu ABI.
+
+## Mode Google per space
+
+- **Play Services asli** — `installGms(userId)` meng-clone Google Play
+  Services + Play Store dari host ke dalam space.
+- **microG** — `MicroGInstaller` mengunduh APK resmi microG
+  (GmsCore + Companion, versi dipin dan diverifikasi SHA-256) dari rilis
+  [microg/GmsCore](https://github.com/microg/GmsCore/releases), lalu
+  menginstallnya sebagai aplikasi virtual `com.google.android.gms` dan
+  `com.android.vending` di dalam space. Signature spoofing terjadi di
+  dalam container: PackageManager virtual BlackBox mengembalikan signature
+  paket host untuk paket yang sama, sehingga aplikasi clone melihat microG
+  seolah Play Services resmi — tanpa root dan tanpa custom ROM, selama
+  perangkat host memiliki Play Services.
+- **Tanpa Google** — layanan Google dihapus dari space.
+
+Konfigurasi microG (akun, push/FCM, lokasi, registrasi perangkat) diatur
+dari aplikasi pengaturan microG di dalam space (tombol
+**Pengaturan microG**), terpisah untuk tiap space.
+
+## Modifikasi dari upstream
+
+1. `ClientConfiguration.getLogSenderChatId()` dikosongkan dan freespace
+   meng-override-nya dengan string kosong: engine upstream dapat mengirim
+   logcat crash ke server pihak ketiga; freespace **tidak** mengirim log
+   ke mana pun.
+2. `Bcore` dikompilasi dengan Java 17 (upstream: 21) agar selaras dengan
+   toolchain freespace.
+3. Workflow CI upstream tidak ikut disalin.
+
+## Batasan yang diketahui
+
+- Aplikasi yang memeriksa Play Integrity/SafetyNet (mis. banking)
+  kemungkinan menolak berjalan di sandbox.
+- microG masih alpha; sebagian API Google belum terimplementasi dan
+  Google Sign-In bersifat eksperimental untuk sebagian aplikasi.
+- Di perangkat 64-bit only, clone 32-bit tidak dapat berjalan native.
+- `targetSdkVersion` dipin 28 demi kompatibilitas hidden API engine.
