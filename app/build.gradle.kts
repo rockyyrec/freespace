@@ -53,6 +53,10 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    lint {
+        // targetSdk sengaja dipin 28 demi kompatibilitas hidden API engine.
+        disable += "ExpiredTargetSdkVersion"
+    }
     buildFeatures {
         compose = true
     }
