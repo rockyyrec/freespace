@@ -27,25 +27,32 @@ jobs:
         with:
           gradle-version: "8.7"
 
+      # Sign key milik riko, disimpan di GitHub secrets:
+      # SIGNING_KEY (keystore base64), ALIAS, KEY_STORE_PASSWORD, KEY_PASSWORD.
       - name: Decode release keystore
         env:
-          FREESPACE_KEYSTORE_BASE64: ${{ secrets.FREESPACE_KEYSTORE_BASE64 }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
         run: |
-          echo "$FREESPACE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/freespace-release.p12"
+          echo "$SIGNING_KEY" | base64 -d > "$RUNNER_TEMP/freespace-release.p12"
           echo "FREESPACE_KEYSTORE_PATH=$RUNNER_TEMP/freespace-release.p12" >> "$GITHUB_ENV"
 
       - name: Build freespace (64-bit) and 32-bit support APKs
         env:
-          FREESPACE_KEYSTORE_PASSWORD: ${{ secrets.FREESPACE_KEYSTORE_PASSWORD }}
-          FREESPACE_KEY_ALIAS: ${{ secrets.FREESPACE_KEY_ALIAS }}
-          FREESPACE_KEY_PASSWORD: ${{ secrets.FREESPACE_KEY_PASSWORD }}
+          FREESPACE_KEYSTORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          FREESPACE_KEY_ALIAS: ${{ secrets.ALIAS }}
+          FREESPACE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle :app:assembleRelease :support32:assembleRelease --stacktrace
 
-      - name: Upload APKs
+      - name: Upload freespace 64-bit APK
         uses: actions/upload-artifact@v4
         with:
-          name: freespace-apks
-          path: |
-            app/build/outputs/apk/release/*.apk
-            support32/build/outputs/apk/release/*.apk
+          name: freespace-64bit
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+
+      - name: Upload freespace 32-bit support APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: freespace-support32
+          path: support32/build/outputs/apk/release/*.apk
           if-no-files-found: error
