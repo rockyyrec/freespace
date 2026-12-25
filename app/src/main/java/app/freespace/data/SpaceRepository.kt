@@ -10,37 +10,62 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-/** Penyimpanan space dan konfigurasi microG per space. */
+/**
+ * Penyimpanan satu-satunya space freespace.
+ *
+ * Data lama yang memiliki banyak space otomatis digabung menjadi satu
+ * space: clone dari semua space lama dipertahankan beserta user virtual
+ * asalnya, sehingga data clone tidak hilang.
+ */
 class SpaceRepository(context: Context) {
 
     private val prefs = context.getSharedPreferences("freespace_spaces", Context.MODE_PRIVATE)
 
-    fun load(): List<Space> {
+    fun load(): Space {
         val raw = prefs.getString(KEY_SPACES, null)
         if (raw.isNullOrBlank()) {
-            val initial = listOf(Space(id = UUID.randomUUID().toString(), name = "Space 1"))
-            save(initial)
-            return initial
+            return Space(id = UUID.randomUUID().toString()).also { save(it) }
         }
         return try {
             val array = JSONArray(raw)
-            List(array.length()) { index -> spaceFromJson(array.getJSONObject(index)) }
+            val spaces = List(array.length()) { spaceFromJson(array.getJSONObject(it)) }
+            merge(spaces).also { save(it) }
         } catch (_: Exception) {
-            listOf(Space(id = UUID.randomUUID().toString(), name = "Space 1"))
+            Space(id = UUID.randomUUID().toString())
         }
     }
 
-    fun save(spaces: List<Space>) {
-        val array = JSONArray()
-        spaces.forEach { array.put(spaceToJson(it)) }
+    fun save(space: Space) {
+        val array = JSONArray().put(spaceToJson(space))
         prefs.edit().putString(KEY_SPACES, array.toString()).apply()
+    }
+
+    /** Menggabung space lama menjadi satu; clone dan datanya dipertahankan. */
+    private fun merge(spaces: List<Space>): Space {
+        val first = spaces.firstOrNull()
+            ?: return Space(id = UUID.randomUUID().toString())
+        val mergedClones = mutableListOf<CloneApp>()
+        val copyCounters = mutableMapOf<String, Int>()
+        spaces.forEach { space ->
+            space.clones.forEach { clone ->
+                val copyNumber = (copyCounters[clone.packageName] ?: 0) + 1
+                copyCounters[clone.packageName] = copyNumber
+                mergedClones += clone.copy(copyNumber = copyNumber)
+            }
+        }
+        val maxUserId = mergedClones.maxOfOrNull { it.userId } ?: 0
+        return first.copy(
+            name = "freespace",
+            clones = mergedClones,
+            nextCloneUserId = maxOf(first.nextCloneUserId, maxUserId + 1)
+        )
     }
 
     private fun spaceToJson(space: Space): JSONObject = JSONObject().apply {
         put("id", space.id)
         put("name", space.name)
-        put("userId", space.userId)
         put("googleMode", space.googleMode.name)
+        put("nextCloneUserId", space.nextCloneUserId)
         put(
             "microG",
             JSONObject().apply {
@@ -56,9 +81,12 @@ class SpaceRepository(context: Context) {
                 space.clones.forEach { clone ->
                     put(
                         JSONObject().apply {
+                            put("instanceId", clone.instanceId)
                             put("packageName", clone.packageName)
                             put("label", clone.label)
                             put("abi", clone.abi.name)
+                            put("userId", clone.userId)
+                            put("copyNumber", clone.copyNumber)
                         }
                     )
                 }
@@ -69,10 +97,11 @@ class SpaceRepository(context: Context) {
     private fun spaceFromJson(json: JSONObject): Space {
         val microGJson = json.optJSONObject("microG") ?: JSONObject()
         val clonesJson = json.optJSONArray("clones") ?: JSONArray()
+        // Space lama menyimpan userId di level space; clone lama mewarisinya.
+        val legacyUserId = json.optInt("userId", 0)
         return Space(
             id = json.optString("id", UUID.randomUUID().toString()),
-            name = json.optString("name", "Space"),
-            userId = json.optInt("userId", 0),
+            name = json.optString("name", "freespace"),
             googleMode = runCatching {
                 GoogleMode.valueOf(json.optString("googleMode"))
             }.getOrDefault(GoogleMode.MICROG),
@@ -82,14 +111,23 @@ class SpaceRepository(context: Context) {
                 location = microGJson.optBoolean("location", true),
                 deviceRegistration = microGJson.optBoolean("deviceRegistration", true)
             ),
+            nextCloneUserId = json.optInt("nextCloneUserId", 1),
             clones = List(clonesJson.length()) { index ->
                 val clone = clonesJson.getJSONObject(index)
                 CloneApp(
+                    instanceId = clone.optString("instanceId")
+                        .ifBlank { UUID.randomUUID().toString() },
                     packageName = clone.optString("packageName"),
                     label = clone.optString("label"),
                     abi = runCatching {
                         AppAbi.valueOf(clone.optString("abi"))
-                    }.getOrDefault(AppAbi.UNKNOWN)
+                    }.getOrDefault(AppAbi.UNKNOWN),
+                    userId = if (clone.has("userId")) {
+                        clone.optInt("userId")
+                    } else {
+                        legacyUserId
+                    },
+                    copyNumber = clone.optInt("copyNumber", 1)
                 )
             }
         )

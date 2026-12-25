@@ -6,30 +6,31 @@ import android.content.Context
  * Kontrak engine virtualisasi freespace.
  *
  * Implementasi saat ini: [BlackBoxEngine] (basis BlackBox/NewBlackbox).
- * Setiap [Space] dipetakan ke satu user virtual engine.
+ * Tiap salinan clone hidup di user virtual engine-nya sendiri, sehingga
+ * aplikasi yang sama dapat di-clone beberapa kali dengan data terpisah.
  */
 interface VirtualEngine {
     /** True bila engine virtualisasi sudah terintegrasi dan siap dipakai. */
     val isAvailable: Boolean
 
-    /** Memastikan user virtual untuk space ini sudah dibuat di engine. */
-    fun ensureUser(space: Space)
+    /** Memastikan user virtual ini sudah dibuat di engine. */
+    fun ensureUser(userId: Int)
 
-    /** Menginstall aplikasi terinstall di host ke dalam space. */
-    fun installClone(context: Context, space: Space, packageName: String): Result<Unit>
+    /** Menginstall aplikasi terinstall di host ke user virtual clone. */
+    fun installClone(context: Context, userId: Int, packageName: String): Result<Unit>
 
-    /** Mengimpor APK (beserta split-nya) ke dalam space. */
-    fun importApk(context: Context, space: Space, apkPaths: List<String>): Result<Unit>
+    /** Mengimpor APK (beserta split-nya) ke user virtual clone. */
+    fun importApk(context: Context, userId: Int, apkPaths: List<String>): Result<Unit>
 
-    /** Menjalankan clone di dalam space. */
-    fun launchClone(context: Context, space: Space, packageName: String): Result<Unit>
+    /** Menjalankan clone di user virtualnya. */
+    fun launchClone(context: Context, userId: Int, packageName: String): Result<Unit>
 
-    /** Menghapus clone beserta datanya dari space. */
-    fun removeClone(context: Context, space: Space, packageName: String): Result<Unit>
+    /** Menghapus clone beserta datanya dari user virtualnya. */
+    fun removeClone(context: Context, userId: Int, packageName: String): Result<Unit>
 
     /**
-     * Menerapkan mode Google space: microG, Play Services asli, atau tanpa
-     * Google. Mengembalikan pesan hasil untuk ditampilkan ke pengguna.
+     * Menerapkan mode Google space ke satu user virtual clone: microG,
+     * Play Services asli, atau tanpa Google.
      */
-    fun applyGoogleMode(context: Context, space: Space): Result<String>
+    fun applyGoogleMode(context: Context, space: Space, userId: Int): Result<String>
 }

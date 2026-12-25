@@ -1,4 +1,4 @@
-package app.freespace.ui.apps
+package app.freespace.ui.add
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,7 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -32,16 +31,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.freespace.engine.Space
 import app.freespace.state.FreespaceState
 import app.freespace.ui.components.AbiChip
 import app.freespace.ui.components.AppIcon
 import app.freespace.ui.components.EmptyState
 import app.freespace.ui.components.SectionHeader
 
+/** Layar tambah aplikasi: pilih aplikasi host untuk di-clone (maks 5x). */
 @Composable
-fun AppsScreen(state: FreespaceState) {
+fun AddAppScreen(
+    state: FreespaceState,
+    onAdded: () -> Unit
+) {
     var search by remember { mutableStateOf("") }
-    val space = state.selectedSpace
     val filteredApps = state.installedApps.filter {
         search.isBlank() ||
             it.label.contains(search, ignoreCase = true) ||
@@ -57,9 +60,9 @@ fun AppsScreen(state: FreespaceState) {
         item { Spacer(Modifier.height(8.dp)) }
         item {
             SectionHeader(
-                title = "Clone aplikasi",
-                subtitle = space?.let { "Tujuan: ${it.name} • ketuk Clone, beres." }
-                    ?: "Buat space dulu di tab Space."
+                title = "Tambah aplikasi",
+                subtitle = "Aplikasi yang sama bisa di-clone sampai " +
+                    "${Space.MAX_COPIES_PER_APP} kali."
             )
         }
         item {
@@ -101,8 +104,8 @@ fun AppsScreen(state: FreespaceState) {
             }
         } else {
             items(filteredApps, key = { it.packageName }) { app ->
-                val alreadyCloned =
-                    space?.clones?.any { it.packageName == app.packageName } == true
+                val count = state.space.cloneCount(app.packageName)
+                val full = count >= Space.MAX_COPIES_PER_APP
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(
@@ -120,27 +123,29 @@ fun AppsScreen(state: FreespaceState) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(app.label, fontWeight = FontWeight.SemiBold)
                             Text(
-                                app.packageName,
+                                if (count == 0) {
+                                    app.packageName
+                                } else {
+                                    "$count/${Space.MAX_COPIES_PER_APP} clone"
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(Modifier.height(6.dp))
                             AbiChip(app.abi)
                         }
-                        if (alreadyCloned) {
+                        if (full) {
                             FilledTonalButton(onClick = {}, enabled = false) {
-                                Icon(Icons.Rounded.Check, contentDescription = null)
-                                Spacer(Modifier.padding(horizontal = 2.dp))
-                                Text("Sudah")
+                                Text("Maks 5")
                             }
                         } else {
                             Button(
-                                onClick = { state.cloneApp(app) },
+                                onClick = { state.addClone(app, onAdded) },
                                 enabled = !state.busy
                             ) {
                                 Icon(Icons.Rounded.Add, contentDescription = null)
                                 Spacer(Modifier.padding(horizontal = 2.dp))
-                                Text("Clone")
+                                Text("Tambah")
                             }
                         }
                     }

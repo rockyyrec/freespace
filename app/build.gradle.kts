@@ -13,8 +13,8 @@ android {
         minSdk = 24
         // Dipin rendah demi kompatibilitas hidden API engine virtualisasi.
         targetSdk = 28
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
 
         // Aplikasi utama freespace adalah host 64-bit.
         ndk {
@@ -22,9 +22,27 @@ android {
         }
     }
 
+    // Build release bertanda tangan kunci resmi freespace (dari CI secrets),
+    // bukan debug key, agar tidak terdeteksi sebagai risk app.
+    val keystorePath = System.getenv("FREESPACE_KEYSTORE_PATH")
+    signingConfigs {
+        if (!keystorePath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storeType = "PKCS12"
+                storePassword = System.getenv("FREESPACE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("FREESPACE_KEY_ALIAS") ?: "freespace"
+                keyPassword = System.getenv("FREESPACE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (!keystorePath.isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

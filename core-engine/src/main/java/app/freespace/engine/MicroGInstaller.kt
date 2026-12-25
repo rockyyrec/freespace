@@ -8,10 +8,10 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * Memasang microG sebagai aplikasi virtual di dalam sebuah space.
+ * Memasang microG sebagai aplikasi virtual di dalam user virtual sebuah clone.
  *
  * APK microG (GmsCore + Companion) diunduh dari rilis resmi microG di
- * GitHub, diverifikasi SHA-256-nya, lalu diinstall ke user virtual space
+ * GitHub, diverifikasi SHA-256-nya, lalu diinstall ke user virtual clone
  * sebagai `com.google.android.gms` dan `com.android.vending`.
  *
  * Signature spoofing terjadi di dalam container: PackageManager virtual
@@ -43,19 +43,19 @@ object MicroGInstaller {
         )
     )
 
-    fun isInstalled(context: Context, space: Space): Boolean =
-        markerFile(context, space).exists() &&
-            BlackBoxCore.get().isInstalled(GMS_PACKAGE, space.userId)
+    fun isInstalled(context: Context, userId: Int): Boolean =
+        markerFile(context, userId).exists() &&
+            BlackBoxCore.get().isInstalled(GMS_PACKAGE, userId)
 
-    fun install(context: Context, space: Space): Result<String> = runCatching {
+    fun install(context: Context, userId: Int): Result<String> = runCatching {
         val core = BlackBoxCore.get()
-        if (isInstalled(context, space)) {
-            return@runCatching "microG sudah terinstall di ${space.name}."
+        if (isInstalled(context, userId)) {
+            return@runCatching "microG sudah terinstall di clone ini."
         }
 
         // Hapus Play Services asli dari space agar tidak bentrok paket.
-        if (core.isInstallGms(space.userId)) {
-            core.uninstallGms(space.userId)
+        if (core.isInstallGms(userId)) {
+            core.uninstallGms(userId)
         }
 
         val dir = File(context.filesDir, "microg").apply { mkdirs() }
@@ -67,22 +67,22 @@ object MicroGInstaller {
                     "Verifikasi SHA-256 gagal untuk ${artifact.fileName}"
                 }
             }
-            val result = core.installPackageAsUser(apk, space.userId)
+            val result = core.installPackageAsUser(apk, userId)
             check(result.success) {
-                result.msg ?: "Gagal menginstall ${artifact.fileName} ke ${space.name}"
+                result.msg ?: "Gagal menginstall ${artifact.fileName} ke clone"
             }
         }
 
-        markerFile(context, space).apply {
+        markerFile(context, userId).apply {
             parentFile?.mkdirs()
             writeText("microg v0.3.19.252432")
         }
-        "microG terinstall di ${space.name}. " +
+        "microG terinstall di clone ini. " +
             "Buka pengaturan microG untuk login akun Google dan mengatur konfigurasi."
     }
 
-    private fun markerFile(context: Context, space: Space): File =
-        File(context.filesDir, "microg/installed-user-${space.userId}")
+    private fun markerFile(context: Context, userId: Int): File =
+        File(context.filesDir, "microg/installed-user-$userId")
 
     private fun download(url: String, target: File) {
         val connection = URL(url).openConnection() as HttpURLConnection
@@ -108,4 +108,5 @@ object MicroGInstaller {
     }
 
     const val GMS_PACKAGE = "com.google.android.gms"
+    const val VENDING_PACKAGE = "com.android.vending"
 }

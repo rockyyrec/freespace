@@ -8,7 +8,7 @@ UI dibangun dengan **Kotlin + Jetpack Compose**.
 
 ## Status
 
-Status saat ini (v0.2.0):
+Status saat ini (v0.3.0):
 
 - ✅ Aplikasi utama 64-bit (`app`, `arm64-v8a`) dengan Jetpack Compose
 - ✅ APK pendamping 32-bit (`support32`, `armeabi-v7a`)

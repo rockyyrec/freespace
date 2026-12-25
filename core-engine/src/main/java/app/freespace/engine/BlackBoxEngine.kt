@@ -7,9 +7,9 @@ import java.io.File
 /**
  * Implementasi [VirtualEngine] berbasis BlackBox (NewBlackbox).
  *
- * Setiap space freespace dipetakan ke satu user virtual BlackBox
- * ([Space.userId]), sehingga data clone, akun, dan layanan Google
- * terisolasi per space.
+ * Tiap salinan clone dipetakan ke satu user virtual BlackBox
+ * ([CloneApp.userId]), sehingga aplikasi yang sama dapat di-clone
+ * beberapa kali dengan data, akun, dan layanan Google yang terpisah.
  */
 object BlackBoxEngine : VirtualEngine {
 
@@ -17,10 +17,10 @@ object BlackBoxEngine : VirtualEngine {
 
     private fun core(): BlackBoxCore = BlackBoxCore.get()
 
-    override fun ensureUser(space: Space) {
+    override fun ensureUser(userId: Int) {
         try {
-            if (core().users.none { it.id == space.userId }) {
-                core().createUser(space.userId)
+            if (core().users.none { it.id == userId }) {
+                core().createUser(userId)
             }
         } catch (_: Exception) {
             // User mungkin sudah dibuat oleh proses server.
@@ -29,12 +29,12 @@ object BlackBoxEngine : VirtualEngine {
 
     override fun installClone(
         context: Context,
-        space: Space,
+        userId: Int,
         packageName: String
     ): Result<Unit> = runCatching {
-        ensureUser(space)
-        if (!core().isInstalled(packageName, space.userId)) {
-            val result = core().installPackageAsUser(packageName, space.userId)
+        ensureUser(userId)
+        if (!core().isInstalled(packageName, userId)) {
+            val result = core().installPackageAsUser(packageName, userId)
             check(result.success) {
                 result.msg ?: "Gagal menginstall clone $packageName"
             }
@@ -43,12 +43,12 @@ object BlackBoxEngine : VirtualEngine {
 
     override fun importApk(
         context: Context,
-        space: Space,
+        userId: Int,
         apkPaths: List<String>
     ): Result<Unit> = runCatching {
-        ensureUser(space)
+        ensureUser(userId)
         apkPaths.forEach { path ->
-            val result = core().installPackageAsUser(File(path), space.userId)
+            val result = core().installPackageAsUser(File(path), userId)
             check(result.success) {
                 result.msg ?: "Gagal mengimpor APK $path"
             }
@@ -57,52 +57,65 @@ object BlackBoxEngine : VirtualEngine {
 
     override fun launchClone(
         context: Context,
-        space: Space,
+        userId: Int,
         packageName: String
     ): Result<Unit> = runCatching {
-        ensureUser(space)
-        if (!core().isInstalled(packageName, space.userId)) {
-            installClone(context, space, packageName).getOrThrow()
+        ensureUser(userId)
+        if (!core().isInstalled(packageName, userId)) {
+            installClone(context, userId, packageName).getOrThrow()
         }
-        check(core().launchApk(packageName, space.userId)) {
-            "Gagal menjalankan $packageName di ${space.name}"
+        check(core().launchApk(packageName, userId)) {
+            "Gagal menjalankan $packageName"
         }
     }
 
     override fun removeClone(
         context: Context,
-        space: Space,
+        userId: Int,
         packageName: String
     ): Result<Unit> = runCatching {
-        core().uninstallPackageAsUser(packageName, space.userId)
+        core().uninstallPackageAsUser(packageName, userId)
     }
 
-    override fun applyGoogleMode(context: Context, space: Space): Result<String> =
-        runCatching {
-            ensureUser(space)
-            when (space.googleMode) {
-                GoogleMode.PLAY_SERVICES -> {
-                    if (!core().isSupportGms()) {
-                        error("Perangkat ini tidak memiliki Google Play Services")
-                    }
-                    if (!core().isInstallGms(space.userId)) {
-                        val result = core().installGms(space.userId)
-                        check(result.success) {
-                            result.msg ?: "Gagal menginstall Play Services ke ${space.name}"
-                        }
-                    }
-                    "Play Services asli terinstall di ${space.name}."
+    override fun applyGoogleMode(
+        context: Context,
+        space: Space,
+        userId: Int
+    ): Result<String> = runCatching {
+        ensureUser(userId)
+        when (space.googleMode) {
+            GoogleMode.PLAY_SERVICES -> {
+                if (!core().isSupportGms()) {
+                    error("Perangkat ini tidak memiliki Google Play Services")
                 }
-                GoogleMode.NONE -> {
-                    if (core().isInstallGms(space.userId)) {
-                        core().uninstallGms(space.userId)
+                // microG virtual dibersihkan dulu agar tidak bentrok paket.
+                if (!core().isInstallGms(userId) &&
+                    core().isInstalled(MicroGInstaller.GMS_PACKAGE, userId)
+                ) {
+                    core().uninstallPackageAsUser(MicroGInstaller.GMS_PACKAGE, userId)
+                    core().uninstallPackageAsUser(MicroGInstaller.VENDING_PACKAGE, userId)
+                }
+                if (!core().isInstallGms(userId)) {
+                    val result = core().installGms(userId)
+                    check(result.success) {
+                        result.msg ?: "Gagal menginstall Play Services ke clone"
                     }
-                    "Layanan Google dihapus dari ${space.name}."
                 }
-                GoogleMode.MICROG -> {
-                    // microG dipasang sebagai aplikasi virtual oleh MicroGInstaller.
-                    MicroGInstaller.install(context, space).getOrThrow()
+                "Play Services asli terinstall di clone."
+            }
+            GoogleMode.NONE -> {
+                if (core().isInstallGms(userId)) {
+                    core().uninstallGms(userId)
                 }
+                if (core().isInstalled(MicroGInstaller.GMS_PACKAGE, userId)) {
+                    core().uninstallPackageAsUser(MicroGInstaller.GMS_PACKAGE, userId)
+                    core().uninstallPackageAsUser(MicroGInstaller.VENDING_PACKAGE, userId)
+                }
+                "Layanan Google dihapus dari clone."
+            }
+            GoogleMode.MICROG -> {
+                MicroGInstaller.install(context, userId).getOrThrow()
             }
         }
+    }
 }

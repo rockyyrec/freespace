@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dua kotak tumpang tindih: aplikasi asli dan clone-nya. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#7C3AED"
+        android:pathData="M38,26h34a10,10 0,0 1,10 10v34a10,10 0,0 1,-10 10H38a10,10 0,0 1,-10 -10V36a10,10 0,0 1,10 -10z" />
+    <path
+        android:fillColor="#5EEAD4"
+        android:pathData="M30,38h34a10,10 0,0 1,10 10v24a10,10 0,0 1,-10 10H30a10,10 0,0 1,-10 -10V48a10,10 0,0 1,10 -10z" />
+</vector>

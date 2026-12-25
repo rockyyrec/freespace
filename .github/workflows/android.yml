@@ -27,14 +27,25 @@ jobs:
         with:
           gradle-version: "8.7"
 
+      - name: Decode release keystore
+        env:
+          FREESPACE_KEYSTORE_BASE64: ${{ secrets.FREESPACE_KEYSTORE_BASE64 }}
+        run: |
+          echo "$FREESPACE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/freespace-release.p12"
+          echo "FREESPACE_KEYSTORE_PATH=$RUNNER_TEMP/freespace-release.p12" >> "$GITHUB_ENV"
+
       - name: Build freespace (64-bit) and 32-bit support APKs
-        run: gradle :app:assembleDebug :support32:assembleDebug --stacktrace
+        env:
+          FREESPACE_KEYSTORE_PASSWORD: ${{ secrets.FREESPACE_KEYSTORE_PASSWORD }}
+          FREESPACE_KEY_ALIAS: ${{ secrets.FREESPACE_KEY_ALIAS }}
+          FREESPACE_KEY_PASSWORD: ${{ secrets.FREESPACE_KEY_PASSWORD }}
+        run: gradle :app:assembleRelease :support32:assembleRelease --stacktrace
 
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
           name: freespace-apks
           path: |
-            app/build/outputs/apk/debug/*.apk
-            support32/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+            support32/build/outputs/apk/release/*.apk
           if-no-files-found: error

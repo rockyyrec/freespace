@@ -19,8 +19,8 @@ app.freespace
 │   ├── theme/Theme.kt       design system (warna, bentuk, tipografi)
 │   ├── components/          komponen bersama (header gradien, ikon app, chip ABI, empty state)
 │   ├── home/HomeScreen.kt   beranda: ringkasan, status perangkat, clone space aktif
-│   ├── spaces/SpacesScreen.kt  daftar space, mode Google, konfigurasi microG, clone
-│   └── apps/AppsScreen.kt   daftar aplikasi host + pencarian + clone
+│   ├── add/AddAppScreen.kt  tambah aplikasi (clone maks 5x per aplikasi)
+│   └── settings/SettingsScreen.kt  mode Google, konfigurasi microG, status perangkat
 ├── state/FreespaceState.kt  satu sumber kebenaran UI; semua operasi engine di IO dispatcher
 └── data
     ├── SpaceRepository.kt   persistensi space & konfigurasi microG
@@ -38,11 +38,13 @@ UI (Compose) → FreespaceState → VirtualEngine (BlackBoxEngine) → Bcore
 - UI tidak menyentuh engine langsung; semua lewat `FreespaceState`.
 - Operasi berat (install/launch clone, unduh microG, baca daftar aplikasi)
   berjalan di IO dispatcher agar UI tetap mulus.
-- Setiap space = satu user virtual BlackBox (`Space.userId`).
+- Hanya ada satu space. Tiap salinan clone = satu user virtual BlackBox
+  (`CloneApp.userId`), sehingga aplikasi yang sama dapat di-clone sampai
+  5 kali dengan data terpisah.
 
 ## Design system
 
 Modern & chill: palet slate gelap dengan aksen mint/violet, sudut membulat
-besar (20–36dp), header gradien, kartu lembut, tab bawah tiga tujuan
-(Beranda, Space, Aplikasi), pesan lewat snackbar, dan empty state yang
+besar (20–36dp), header gradien, kartu lembut, satu layar Beranda
+(grid clone + tombol +, tombol setting di header), pesan lewat snackbar, dan empty state yang
 menjelaskan langkah berikutnya. Tema mengikuti mode gelap/terang sistem.

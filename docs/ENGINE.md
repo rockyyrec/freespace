@@ -67,3 +67,15 @@ dari aplikasi pengaturan microG di dalam space (tombol
   Google Sign-In bersifat eksperimental untuk sebagian aplikasi.
 - Di perangkat 64-bit only, clone 32-bit tidak dapat berjalan native.
 - `targetSdkVersion` dipin 28 demi kompatibilitas hidden API engine.
+
+
+## Permission dan deteksi risk app
+
+Manifest upstream BlackBox mendeklarasikan 323 permission (termasuk SMS,
+REQUEST_INSTALL_PACKAGES, dan permission vendor), yang membuat freespace
+terdeteksi sebagai risk app. Daftar itu dipangkas menjadi 28 permission
+yang benar-benar dibutuhkan freespace dan clone pada umumnya. Konsekuensi:
+clone yang membutuhkan permission di luar daftar (mis. SMS atau telepon)
+tidak akan mendapatkannya. Selain itu freespace tidak lagi memakai
+QUERY_ALL_PACKAGES dan build CI menghasilkan APK release bertanda tangan
+kunci resmi, bukan debug key.

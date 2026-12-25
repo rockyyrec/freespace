@@ -4,7 +4,7 @@ package app.freespace.engine
 enum class GoogleMode(val label: String, val description: String) {
     MICROG(
         "microG",
-        "Play Services digantikan microG di dalam space; akun dan konfigurasi terpisah per space."
+        "Play Services digantikan microG di dalam tiap clone; akun dan konfigurasi terpisah per clone."
     ),
     PLAY_SERVICES(
         "Play Services asli",
@@ -12,11 +12,11 @@ enum class GoogleMode(val label: String, val description: String) {
     ),
     NONE(
         "Tanpa Google",
-        "Tidak ada layanan Google di dalam space ini."
+        "Tidak ada layanan Google di dalam clone."
     )
 }
 
-/** Konfigurasi microG yang dapat diatur per space. */
+/** Konfigurasi microG freespace. */
 data class MicroGConfig(
     val accountEnabled: Boolean = true,
     val pushNotifications: Boolean = true,
@@ -24,23 +24,46 @@ data class MicroGConfig(
     val deviceRegistration: Boolean = true
 )
 
-/** Aplikasi yang di-clone ke dalam sebuah space. */
+/**
+ * Satu salinan aplikasi clone.
+ *
+ * Aplikasi yang sama boleh di-clone beberapa kali (maksimal
+ * [Space.MAX_COPIES_PER_APP] salinan); tiap salinan hidup di user virtual
+ * BlackBox-nya sendiri ([userId]) sehingga data dan akunnya terpisah.
+ */
 data class CloneApp(
+    val instanceId: String,
     val packageName: String,
     val label: String,
-    val abi: AppAbi
+    val abi: AppAbi,
+    /** User virtual BlackBox khusus salinan ini. */
+    val userId: Int,
+    /** Nomor salinan untuk aplikasi yang sama, mulai dari 1. */
+    val copyNumber: Int = 1
 )
 
-/** Sebuah ruang virtual terisolasi, mirip satu profil Parallel Space. */
+/**
+ * Satu-satunya space freespace.
+ *
+ * Space tidak bisa ditambah; di dalamnya aplikasi yang sama dapat
+ * di-clone sampai [MAX_COPIES_PER_APP] kali.
+ */
 data class Space(
     val id: String,
-    val name: String,
-    /** User virtual BlackBox yang menjadi wadah space ini. */
-    val userId: Int = 0,
+    val name: String = "freespace",
     val googleMode: GoogleMode = GoogleMode.MICROG,
     val microG: MicroGConfig = MicroGConfig(),
-    val clones: List<CloneApp> = emptyList()
-)
+    val clones: List<CloneApp> = emptyList(),
+    /** Penghitung user virtual berikutnya; tidak pernah dipakai ulang. */
+    val nextCloneUserId: Int = 1
+) {
+    fun cloneCount(packageName: String): Int =
+        clones.count { it.packageName == packageName }
+
+    companion object {
+        const val MAX_COPIES_PER_APP = 5
+    }
+}
 
 /** Arsitektur native sebuah aplikasi berdasarkan isi APK-nya. */
 enum class AppAbi(val label: String) {

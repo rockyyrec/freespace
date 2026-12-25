@@ -21,10 +21,11 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 /**
- * State holder freespace: satu sumber kebenaran untuk UI.
+ * State holder freespace: satu space, satu sumber kebenaran untuk UI.
  *
- * Semua operasi engine berjalan di IO dispatcher; UI hanya membaca state
- * dan memanggil fungsi di sini.
+ * Aplikasi yang sama boleh di-clone sampai [Space.MAX_COPIES_PER_APP] kali;
+ * tiap salinan hidup di user virtual BlackBox-nya sendiri. Semua operasi
+ * engine berjalan di IO dispatcher agar UI tetap mulus.
  */
 class FreespaceState(
     private val context: Context,
@@ -32,9 +33,7 @@ class FreespaceState(
 ) {
     private val repository = SpaceRepository(context)
 
-    var spaces by mutableStateOf(repository.load())
-        private set
-    var selectedSpaceId by mutableStateOf(spaces.firstOrNull()?.id)
+    var space by mutableStateOf(repository.load())
         private set
     var installedApps by mutableStateOf<List<InstalledApp>>(emptyList())
         private set
@@ -47,9 +46,6 @@ class FreespaceState(
     val deviceAbi: DeviceAbi = AbiInspector.deviceAbi()
     val support32Installed: Boolean = InstalledAppsRepository.isSupport32Installed(context)
 
-    val selectedSpace: Space?
-        get() = spaces.firstOrNull { it.id == selectedSpaceId } ?: spaces.firstOrNull()
-
     init {
         scope.launch {
             installedApps = withContext(Dispatchers.IO) {
@@ -59,107 +55,125 @@ class FreespaceState(
         }
     }
 
-    fun selectSpace(space: Space) {
-        selectedSpaceId = space.id
-    }
-
-    fun addSpace(name: String) {
-        val space = Space(
-            id = UUID.randomUUID().toString(),
-            name = name.ifBlank { "Space ${spaces.size + 1}" },
-            userId = (spaces.maxOfOrNull { it.userId } ?: -1) + 1
-        )
-        updateSpaces(spaces + space)
-        selectedSpaceId = space.id
-        scope.launch(Dispatchers.IO) { BlackBoxEngine.ensureUser(space) }
-        message = "Space ${space.name} dibuat. Santai, tinggal clone aplikasi ke sini."
-    }
-
     fun updateSpace(updated: Space) {
-        updateSpaces(spaces.map { if (it.id == updated.id) updated else it })
+        space = updated
+        repository.save(updated)
     }
 
-    fun cloneApp(app: InstalledApp) {
-        val space = selectedSpace ?: run {
-            message = "Buat space dulu ya."
+    /** Menambah satu salinan clone; maksimal 5 salinan per aplikasi. */
+    fun addClone(app: InstalledApp, onAdded: () -> Unit = {}) {
+        val count = space.cloneCount(app.packageName)
+        if (count >= Space.MAX_COPIES_PER_APP) {
+            message = "${app.label} sudah di-clone ${Space.MAX_COPIES_PER_APP} kali " +
+                "(maksimal)."
             return
         }
-        if (space.clones.any { it.packageName == app.packageName }) {
-            message = "${app.label} sudah ada di ${space.name}."
-            return
-        }
-        runEngine(
-            onSuccess = {
+        val clone = CloneApp(
+            instanceId = UUID.randomUUID().toString(),
+            packageName = app.packageName,
+            label = app.label,
+            abi = app.abi,
+            userId = space.nextCloneUserId,
+            copyNumber = count + 1
+        )
+        busy = true
+        message = "Menambah clone ${app.label} ke-${clone.copyNumber}…"
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val installed = BlackBoxEngine.installClone(
+                    context, clone.userId, clone.packageName
+                )
+                if (installed.isFailure) {
+                    installed
+                } else {
+                    // Mode Google langsung diterapkan agar clone siap dipakai.
+                    BlackBoxEngine.applyGoogleMode(context, space, clone.userId)
+                        .map { }
+                }
+            }
+            busy = false
+            if (result.isSuccess) {
                 updateSpace(
                     space.copy(
-                        clones = space.clones + CloneApp(
-                            packageName = app.packageName,
-                            label = app.label,
-                            abi = app.abi
-                        )
+                        clones = space.clones + clone,
+                        nextCloneUserId = space.nextCloneUserId + 1
                     )
                 )
-                message = "${app.label} ter-clone ke ${space.name}."
+                message = "${app.label} clone ke-${clone.copyNumber} ditambahkan."
+                onAdded()
+            } else {
+                message = result.exceptionOrNull()?.message
+                    ?: "Gagal menambah clone ${app.label}"
             }
-        ) {
-            BlackBoxEngine.installClone(context, space, app.packageName)
         }
     }
 
     fun launchClone(clone: CloneApp) {
-        val space = selectedSpace ?: return
-        runEngine(
-            onFailure = { message = it ?: "Gagal menjalankan ${clone.label}" }
-        ) {
-            BlackBoxEngine.launchClone(context, space, clone.packageName)
+        runEngine(onFailure = { message = it ?: "Gagal menjalankan ${clone.label}" }) {
+            BlackBoxEngine.launchClone(context, clone.userId, clone.packageName)
         }
     }
 
     fun removeClone(clone: CloneApp) {
-        val space = selectedSpace ?: return
         runEngine(
             onSuccess = {
-                updateSpace(
-                    space.copy(
-                        clones = space.clones.filterNot {
-                            it.packageName == clone.packageName
-                        }
-                    )
-                )
-                message = "${clone.label} dihapus dari ${space.name}."
+                val remaining = space.clones
+                    .filterNot { it.instanceId == clone.instanceId }
+                // Nomor salinan dirapikan ulang per aplikasi.
+                val counters = mutableMapOf<String, Int>()
+                val renumbered = remaining.map { item ->
+                    val number = (counters[item.packageName] ?: 0) + 1
+                    counters[item.packageName] = number
+                    item.copy(copyNumber = number)
+                }
+                updateSpace(space.copy(clones = renumbered))
+                message = "${clone.label} clone ke-${clone.copyNumber} dihapus."
             }
         ) {
-            BlackBoxEngine.removeClone(context, space, clone.packageName)
+            BlackBoxEngine.removeClone(context, clone.userId, clone.packageName)
         }
     }
 
-    fun applyGoogleMode() {
-        val space = selectedSpace ?: return
-        message = if (space.googleMode == GoogleMode.MICROG) {
-            "Mengunduh dan menginstall microG ke ${space.name}… " +
-                "Ini bisa memakan waktu dan data (±110 MB)."
-        } else {
-            "Menerapkan mode Google ke ${space.name}…"
+    /** Menerapkan mode Google ke semua clone yang ada. */
+    fun applyGoogleModeToAll() {
+        if (space.clones.isEmpty()) {
+            message = "Belum ada clone. Tambahkan aplikasi dulu lewat tombol +."
+            return
         }
         busy = true
+        message = if (space.googleMode == GoogleMode.MICROG) {
+            "Menginstall microG ke semua clone… Unduhan pertama ±110 MB, " +
+                "clone berikutnya memakai cache."
+        } else {
+            "Menerapkan mode Google ke semua clone…"
+        }
         scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                BlackBoxEngine.applyGoogleMode(context, space)
+            val failures = withContext(Dispatchers.IO) {
+                space.clones.count { clone ->
+                    BlackBoxEngine.applyGoogleMode(context, space, clone.userId)
+                        .isFailure
+                }
             }
             busy = false
-            message = result.getOrElse { it.message ?: "Gagal menerapkan mode Google" }
+            message = if (failures == 0) {
+                "Mode Google ${space.googleMode.label} diterapkan ke " +
+                    "${space.clones.size} clone."
+            } else {
+                "Mode Google diterapkan, tetapi $failures clone gagal. " +
+                    "Coba lagi ya."
+            }
         }
     }
 
-    fun openMicroGSettings() {
-        val space = selectedSpace ?: return
+    /** Membuka pengaturan microG milik clone tertentu. */
+    fun openMicroGSettings(clone: CloneApp) {
         runEngine(
             onFailure = {
-                message = "microG belum terinstall di ${space.name}. " +
-                    "Terapkan mode Google dulu ya."
+                message = "microG belum terinstall di clone ini. " +
+                    "Terapkan mode Google di Pengaturan dulu ya."
             }
         ) {
-            BlackBoxEngine.launchClone(context, space, MicroGInstaller.GMS_PACKAGE)
+            BlackBoxEngine.launchClone(context, clone.userId, MicroGInstaller.GMS_PACKAGE)
         }
     }
 
@@ -176,16 +190,9 @@ class FreespaceState(
         scope.launch {
             val result = withContext(Dispatchers.IO) { block() }
             busy = false
-            if (result.isSuccess) {
-                onSuccess()
-            } else {
-                onFailure(result.exceptionOrNull()?.message)
-            }
+            if (result.isSuccess) onSuccess() else onFailure(
+                result.exceptionOrNull()?.message
+            )
         }
-    }
-
-    private fun updateSpaces(newSpaces: List<Space>) {
-        spaces = newSpaces
-        repository.save(newSpaces)
     }
 }
