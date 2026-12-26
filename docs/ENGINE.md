@@ -130,3 +130,13 @@ disalin ke user virtual clone bila pengaturan "Salin data eksternal"
 aktif dan datanya dapat dibaca, agar game besar tidak mengunduh ulang
 resource. Di Android versi baru akses ke Android/data aplikasi lain
 terbatas, sehingga penyalinan bisa terlewat.
+
+## microG universal
+
+microG diatur universal, bukan berbeda per aplikasi: satu microG master
+(user virtual 0) memegang akun Google dan konfigurasi. Pengaturan
+microG universal dibuka dari Pengaturan (atau menu clone), login cukup
+sekali, lalu "Terapkan ke semua clone" menyinkronkan data microG dan
+akun Google master ke user virtual tiap clone (termasuk clone baru saat
+dibuat). Akun lama dari clone yang sudah terlanjur login diadopsi
+menjadi akun universal bila master masih kosong.

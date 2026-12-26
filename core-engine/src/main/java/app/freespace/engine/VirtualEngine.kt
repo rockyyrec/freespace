@@ -35,6 +35,18 @@ interface VirtualEngine {
     fun applyGoogleMode(context: Context, space: Space, userId: Int): Result<String>
 
     /**
+     * microG universal: satu microG master (akun + konfigurasi) yang
+     * disinkronkan ke semua clone, bukan microG berbeda per aplikasi.
+     */
+    fun syncUniversalMicroG(
+        context: Context,
+        cloneUserIds: List<Int>
+    ): Result<String>
+
+    /** Membuka pengaturan microG universal (master). */
+    fun openUniversalMicroGSettings(context: Context): Result<Unit>
+
+    /**
      * Menerapkan pengaturan Meta Services ke satu user virtual clone:
      * menginstall layanan Meta host (bila ada) untuk clone aplikasi Meta,
      * atau menghapusnya bila pengaturan dimatikan.

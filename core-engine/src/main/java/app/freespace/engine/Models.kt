@@ -4,7 +4,7 @@ package app.freespace.engine
 enum class GoogleMode(val label: String, val description: String) {
     MICROG(
         "microG",
-        "Play Services digantikan microG di dalam tiap clone; akun dan konfigurasi terpisah per clone."
+        "Satu microG universal untuk semua clone; login dan konfigurasi cukup sekali, lalu sinkron ke semua aplikasi."
     ),
     PLAY_SERVICES(
         "Play Services asli",

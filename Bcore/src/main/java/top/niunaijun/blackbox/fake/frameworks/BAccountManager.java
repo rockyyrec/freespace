@@ -125,6 +125,16 @@ public class BAccountManager extends BlackManager<IBAccountManagerService> {
         return false;
     }
 
+    /** freespace: daftar akun user virtual tertentu (microG universal). */
+    public Account[] getAccountsAsUser(String type, int userId) {
+        try {
+            return getService().getAccountsAsUser(type, userId);
+        } catch (RemoteException e) {
+            e.printStackTrace();
+        }
+        return null;
+    }
+
     public void copyAccountToUser(IAccountManagerResponse response, Account account,
                            int userFrom, int userTo) {
         try {

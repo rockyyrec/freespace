@@ -114,9 +114,11 @@ fun SettingsScreen(state: FreespaceState) {
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            "Login akun dan pengaturan detail microG dilakukan " +
-                                "per clone: tekan lama clone di Beranda, lalu " +
-                                "pilih Pengaturan microG.",
+                            "microG bersifat universal: satu akun dan satu " +
+                                "konfigurasi untuk semua clone. Login sekali " +
+                                "di pengaturan microG universal, lalu tekan " +
+                                "\"Terapkan ke semua clone\" agar sinkron ke " +
+                                "semua aplikasi.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -168,6 +170,17 @@ fun SettingsScreen(state: FreespaceState) {
                                 )
                             }
                         )
+                    }
+
+                    if (space.googleMode == GoogleMode.MICROG) {
+                        Spacer(Modifier.height(12.dp))
+                        Button(
+                            onClick = { state.openMicroGSettings() },
+                            enabled = !state.busy,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Pengaturan microG universal")
+                        }
                     }
 
                     Spacer(Modifier.height(16.dp))

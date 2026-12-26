@@ -280,15 +280,28 @@ class FreespaceState(
         }
         scope.launch {
             val failures = withContext(Dispatchers.IO) {
-                space.clones.count { clone ->
-                    val google = BlackBoxEngine.applyGoogleMode(
-                        context, space, clone.userId
+                var failed = 0
+                if (space.googleMode == GoogleMode.MICROG) {
+                    // Satu microG universal disinkronkan ke semua clone.
+                    val sync = BlackBoxEngine.syncUniversalMicroG(
+                        context, space.clones.map { it.userId }
                     )
+                    if (sync.isFailure) failed += space.clones.size
+                }
+                space.clones.forEach { clone ->
+                    val google = if (space.googleMode == GoogleMode.MICROG) {
+                        Result.success("")
+                    } else {
+                        BlackBoxEngine.applyGoogleMode(
+                            context, space, clone.userId
+                        )
+                    }
                     val meta = BlackBoxEngine.applyMetaServices(
                         context, space, clone.userId, clone.packageName
                     )
-                    google.isFailure || meta.isFailure
+                    if (google.isFailure || meta.isFailure) failed++
                 }
+                failed
             }
             busy = false
             message = if (failures == 0) {
@@ -301,15 +314,18 @@ class FreespaceState(
         }
     }
 
-    /** Membuka pengaturan microG milik clone tertentu. */
-    fun openMicroGSettings(clone: CloneApp) {
+    /**
+     * Membuka pengaturan microG universal. Satu microG untuk semua
+     * clone: login dan konfigurasi cukup diatur sekali di sini, lalu
+     * disinkronkan ke semua clone.
+     */
+    fun openMicroGSettings(clone: CloneApp? = null) {
         runEngine(
             onFailure = {
-                message = "microG belum terinstall di clone ini. " +
-                    "Terapkan mode Google di Pengaturan dulu ya."
+                message = it ?: "Gagal membuka pengaturan microG universal."
             }
         ) {
-            BlackBoxEngine.launchClone(context, clone.userId, MicroGInstaller.GMS_PACKAGE)
+            BlackBoxEngine.openUniversalMicroGSettings(context)
         }
     }
 

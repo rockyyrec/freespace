@@ -1,9 +1,12 @@
 package app.freespace.engine
 
 import android.content.Context
+import android.accounts.IAccountManagerResponse
+import android.os.Bundle
 import android.os.Environment
 import top.niunaijun.blackbox.BlackBoxCore
 import top.niunaijun.blackbox.core.env.BEnvironment
+import top.niunaijun.blackbox.fake.frameworks.BAccountManager
 import java.io.File
 
 /**
@@ -116,8 +119,106 @@ object BlackBoxEngine : VirtualEngine {
                 "Layanan Google dihapus dari clone."
             }
             GoogleMode.MICROG -> {
-                MicroGInstaller.install(context, userId).getOrThrow()
+                // microG universal: master disinkronkan ke clone ini.
+                syncUniversalMicroG(context, listOf(userId)).getOrThrow()
             }
+        }
+    }
+
+    /** User virtual master microG universal. */
+    private const val MICROG_MASTER_USER = 0
+
+    override fun openUniversalMicroGSettings(
+        context: Context
+    ): Result<Unit> = runCatching {
+        ensureUser(MICROG_MASTER_USER)
+        MicroGInstaller.install(context, MICROG_MASTER_USER).getOrThrow()
+        check(
+            core().launchApk(
+                MicroGInstaller.GMS_PACKAGE, MICROG_MASTER_USER
+            )
+        ) { "Gagal membuka pengaturan microG" }
+    }
+
+    override fun syncUniversalMicroG(
+        context: Context,
+        cloneUserIds: List<Int>
+    ): Result<String> = runCatching {
+        ensureUser(MICROG_MASTER_USER)
+        MicroGInstaller.install(context, MICROG_MASTER_USER).getOrThrow()
+        val targets = cloneUserIds.distinct()
+            .filter { it != MICROG_MASTER_USER }
+        targets.forEach { ensureUser(it) }
+
+        // Adopsi akun lama: bila master belum punya akun Google tetapi
+        // clone lama punya, jadikan itu akun universal.
+        if (googleAccounts(MICROG_MASTER_USER).isEmpty()) {
+            val donor = targets.firstOrNull {
+                googleAccounts(it).isNotEmpty()
+            }
+            if (donor != null) {
+                copyMicroGData(donor, MICROG_MASTER_USER)
+                googleAccounts(donor).forEach { account ->
+                    copyAccount(account, donor, MICROG_MASTER_USER)
+                }
+            }
+        }
+
+        val accounts = googleAccounts(MICROG_MASTER_USER)
+        targets.forEach { userId ->
+            MicroGInstaller.install(context, userId).getOrThrow()
+            copyMicroGData(MICROG_MASTER_USER, userId)
+            accounts.forEach { account ->
+                copyAccount(account, MICROG_MASTER_USER, userId)
+            }
+        }
+        if (accounts.isEmpty()) {
+            "microG universal siap. Login akun Google sekali di " +
+                "Pengaturan microG, lalu tekan Terapkan ke semua clone " +
+                "agar akunnya sinkron ke semua aplikasi."
+        } else {
+            "microG universal (${accounts.size} akun) disinkronkan ke " +
+                "${targets.size} clone."
+        }
+    }
+
+    private fun googleAccounts(userId: Int) =
+        BAccountManager.get().getAccountsAsUser("com.google", userId)
+            ?.toList().orEmpty()
+
+    private fun copyAccount(
+        account: android.accounts.Account,
+        fromUser: Int,
+        toUser: Int
+    ) {
+        val response = object : IAccountManagerResponse.Stub() {
+            override fun onResult(result: Bundle?) {}
+            override fun onError(code: Int, message: String?) {}
+        }
+        BAccountManager.get()
+            .copyAccountToUser(response, account, fromUser, toUser)
+    }
+
+    /** Menyalin data microG (konfigurasi + token) antar user virtual. */
+    private fun copyMicroGData(fromUser: Int, toUser: Int) {
+        listOf(
+            MicroGInstaller.GMS_PACKAGE,
+            MicroGInstaller.VENDING_PACKAGE
+        ).forEach { pkg ->
+            try {
+                core().stopPackage(pkg, toUser)
+            } catch (_: Exception) {
+            }
+            val source = BEnvironment.getDataDir(pkg, fromUser)
+            val target = BEnvironment.getDataDir(pkg, toUser)
+            if (!source.isDirectory) return@forEach
+            listOf("shared_prefs", "databases", "files", "no_backup")
+                .forEach { name ->
+                    val from = File(source, name)
+                    if (from.isDirectory) {
+                        copyRecursively(from, File(target, name))
+                    }
+                }
         }
     }
 
