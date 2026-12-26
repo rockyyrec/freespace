@@ -216,7 +216,30 @@ object BlackBoxEngine : VirtualEngine {
         // ikut terinstall; pastikan lagi setiap mau dibuka.
         installDependencies(context, userId, packageName)
         ensureBrowser(context, userId)
-        val launched = core().launchApk(packageName, userId)
+        var launched = core().launchApk(packageName, userId)
+        if (!launched) {
+            // Sebagian aplikasi (mis. Chrome) memakai activity-alias
+            // launcher yang enabled-state-nya diatur di host, sehingga
+            // PackageManager virtual tidak menemukan launch intent.
+            // Pakai komponen launcher host secara eksplisit.
+            val hostIntent = context.packageManager
+                .getLaunchIntentForPackage(packageName)
+            val component = hostIntent?.component
+            DebugLog.log(
+                "launchClone",
+                "$packageName user=$userId launch intent virtual kosong, " +
+                    "fallback komponen host=$component"
+            )
+            if (component != null) {
+                val intent = Intent(Intent.ACTION_MAIN).apply {
+                    this.component = component
+                    addCategory(Intent.CATEGORY_LAUNCHER)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                core().startActivity(intent, userId)
+                launched = true
+            }
+        }
         DebugLog.log(
             "launchClone",
             "$packageName user=$userId launched=$launched"
