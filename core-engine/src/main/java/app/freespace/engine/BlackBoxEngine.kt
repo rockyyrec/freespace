@@ -43,6 +43,11 @@ object BlackBoxEngine : VirtualEngine {
         ensureUser(userId)
         if (!core().isInstalled(packageName, userId)) {
             val result = core().installPackageAsUser(packageName, userId)
+            DebugLog.log(
+                "installClone",
+                "$packageName user=$userId success=${result.success} " +
+                    "msg=${result.msg}"
+            )
             check(result.success) {
                 result.msg ?: "Gagal menginstall clone $packageName"
             }
@@ -94,10 +99,20 @@ object BlackBoxEngine : VirtualEngine {
      */
     fun ensureBrowser(context: Context, userId: Int): String? {
         ensureUser(userId)
-        val browserPackage = detectHostBrowser(context) ?: return null
+        val browserPackage = detectHostBrowser(context)
+        DebugLog.log(
+            "ensureBrowser",
+            "user=$userId browser=$browserPackage"
+        )
+        if (browserPackage == null) return null
         if (!core().isInstalled(browserPackage, userId)) {
             try {
                 val result = core().installPackageAsUser(browserPackage, userId)
+                DebugLog.log(
+                    "ensureBrowser",
+                    "install $browserPackage user=$userId " +
+                        "success=${result.success} msg=${result.msg}"
+                )
                 if (!result.success) return null
             } catch (_: Exception) {
                 return null
@@ -196,7 +211,12 @@ object BlackBoxEngine : VirtualEngine {
         if (!core().isInstalled(packageName, userId)) {
             installClone(context, userId, packageName).getOrThrow()
         }
-        check(core().launchApk(packageName, userId)) {
+        val launched = core().launchApk(packageName, userId)
+        DebugLog.log(
+            "launchClone",
+            "$packageName user=$userId launched=$launched"
+        )
+        check(launched) {
             "Gagal menjalankan $packageName"
         }
     }
@@ -296,6 +316,10 @@ object BlackBoxEngine : VirtualEngine {
         }
 
         val accounts = googleAccounts(MICROG_MASTER_USER)
+        DebugLog.log(
+            "syncMicroG",
+            "accounts=${accounts.size} targets=$targets"
+        )
         targets.forEach { userId ->
             MicroGInstaller.install(context, userId).getOrThrow()
             ensureBrowser(context, userId)

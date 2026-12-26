@@ -13,6 +13,7 @@ import app.freespace.data.SpaceRepository
 import app.freespace.engine.AbiInspector
 import app.freespace.engine.BlackBoxEngine
 import app.freespace.engine.CloneApp
+import app.freespace.engine.DebugLog
 import app.freespace.engine.DeviceAbi
 import app.freespace.engine.GoogleMode
 import app.freespace.engine.MetaServices
@@ -57,6 +58,17 @@ class FreespaceState(
     /** Diagnostik browser/microG untuk membantu melacak masalah login. */
     var diagnostics by mutableStateOf("")
         private set
+
+    /** Menulis diagnostik + logcat ke file debug txt. */
+    fun dumpDebugLog() {
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                DebugLog.log("diagnostics", BlackBoxEngine.diagnostics(context))
+                DebugLog.dumpLogcat()
+            }
+            message = "Log debug ditulis ke ${DebugLog.path()}"
+        }
+    }
 
     fun refreshDiagnostics() {
         scope.launch {
@@ -356,9 +368,16 @@ class FreespaceState(
         scope.launch {
             val result = withContext(Dispatchers.IO) { block() }
             busy = false
-            if (result.isSuccess) onSuccess() else onFailure(
-                result.exceptionOrNull()?.message
-            )
+            if (result.isSuccess) {
+                onSuccess()
+            } else {
+                DebugLog.log(
+                    "engine",
+                    "operasi gagal",
+                    result.exceptionOrNull()
+                )
+                onFailure(result.exceptionOrNull()?.message)
+            }
         }
     }
 }

@@ -149,3 +149,18 @@ default host (beserta dependensi Trichrome/WebView bila ada) ke user
 master microG dan tiap clone saat sinkronisasi microG universal.
 Clone Chrome juga ikut menginstall dependensi Trichrome/WebView-nya
 agar bisa dibuka.
+
+## Debug log
+
+Error, crash proses virtual, hasil install/launch clone, deteksi
+browser, sinkronisasi microG, dan dump logcat dicatat ke
+`Android/data/app.freespace/files/debug/freespace-debug.txt`.
+Tombol "Tulis log debug" di Pengaturan > Diagnostik menambahkan
+diagnostik dan logcat terbaru ke file tersebut.
+
+Catatan riset komunitas: fork BlackBox yang lebih baru dari upstream
+yang di-vendor freespace membawa perbaikan WebView/browser (data
+directory WebView per proses, permission INTERNET untuk WebView) dan
+known issue browser seperti Firefox crash. Bila log menunjukkan
+masalah WebView/provider, langkah berikutnya adalah memperbarui
+engine vendored atau mengambil perbaikan WebView tersebut.

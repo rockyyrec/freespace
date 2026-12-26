@@ -308,12 +308,31 @@ fun SettingsScreen(state: FreespaceState) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(10.dp))
-                    Button(
-                        onClick = state::refreshDiagnostics,
-                        enabled = !state.busy
-                    ) {
-                        Text("Periksa lagi")
+                    Row {
+                        Button(
+                            onClick = state::refreshDiagnostics,
+                            enabled = !state.busy
+                        ) {
+                            Text("Periksa lagi")
+                        }
+                        Spacer(Modifier.padding(horizontal = 4.dp))
+                        Button(
+                            onClick = state::dumpDebugLog,
+                            enabled = !state.busy
+                        ) {
+                            Text("Tulis log debug")
+                        }
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Error dan crash dicatat otomatis ke " +
+                            "Android/data/app.freespace/files/debug/" +
+                            "freespace-debug.txt. Setelah mencoba membuka " +
+                            "Chrome atau menambah akun microG, tekan " +
+                            "\"Tulis log debug\" lalu kirim file itu.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }

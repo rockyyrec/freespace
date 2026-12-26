@@ -16,6 +16,17 @@ class FreespaceApp : Application() {
     override fun attachBaseContext(base: Context?) {
         super.attachBaseContext(base)
         if (base == null) return
+        DebugLog.init(base)
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            DebugLog.log(
+                "crash",
+                "Uncaught exception di thread ${thread.name}",
+                error
+            )
+            DebugLog.dumpLogcat()
+            previousHandler?.uncaughtException(thread, error)
+        }
         try {
             BlackBoxCore.get().closeCodeInit()
         } catch (e: Exception) {
