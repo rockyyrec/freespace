@@ -59,6 +59,15 @@ object InstalledAppsRepository {
         }
     }
 
+    /** Menyimpan ikon aplikasi hasil import APK agar tampil di Beranda. */
+    fun cacheIcon(packageName: String, drawable: Drawable) {
+        try {
+            iconCache[packageName] = drawable.toImageBitmap(96)
+        } catch (_: Exception) {
+            // Ikon gagal digambar; Beranda memakai huruf awal nama aplikasi.
+        }
+    }
+
     fun isSupport32Installed(context: Context): Boolean = try {
         context.packageManager.getPackageInfo(SUPPORT32_PACKAGE, 0)
         true

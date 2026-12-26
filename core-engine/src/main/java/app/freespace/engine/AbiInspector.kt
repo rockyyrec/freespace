@@ -28,6 +28,11 @@ object AbiInspector {
         val paths = mutableListOf<String>()
         info.sourceDir?.let(paths::add)
         info.splitSourceDirs?.let(paths::addAll)
+        return inspectPaths(paths)
+    }
+
+    /** Menentukan ABI dari daftar file APK (base + split). */
+    fun inspectPaths(paths: List<String>): AppAbi {
 
         var has32 = false
         var has64 = false

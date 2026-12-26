@@ -1,10 +1,15 @@
 package app.freespace.state
 
 import android.content.Context
+import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.freespace.data.ApkImportRepository
+import app.freespace.data.ImportedApk
 import app.freespace.data.InstalledApp
+import app.freespace.data.ApkImportRepository
+import app.freespace.data.ImportedApk
 import app.freespace.data.InstalledAppsRepository
 import app.freespace.data.SpaceRepository
 import app.freespace.engine.AbiInspector
@@ -43,6 +48,10 @@ class FreespaceState(
     var busy by mutableStateOf(false)
         private set
     var message by mutableStateOf<String?>(null)
+
+    /** APK dari file yang menunggu konfirmasi pengguna sebelum diinstall. */
+    var pendingImport by mutableStateOf<ImportedApk?>(null)
+        private set
 
     val deviceAbi: DeviceAbi = AbiInspector.deviceAbi()
     val support32Installed: Boolean = InstalledAppsRepository.isSupport32Installed(context)
@@ -122,6 +131,105 @@ class FreespaceState(
             } else {
                 message = result.exceptionOrNull()?.message
                     ?: "Gagal menambah clone ${app.label}"
+            }
+        }
+    }
+
+    /**
+     * Menyiapkan install aplikasi dari file APK (bukan clone host).
+     * Pengguna selalu mengonfirmasi dulu, terutama bila APK meminta
+     * Android lebih baru dari perangkat.
+     */
+    fun prepareImport(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        busy = true
+        message = "Memeriksa file APK…"
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                ApkImportRepository.inspect(context, uris)
+            }
+            busy = false
+            result.onSuccess { imported ->
+                when {
+                    imported.packageName in
+                        InstalledAppsRepository.GOOGLE_MANAGED_PACKAGES -> {
+                        message = "Layanan Google dan Meta dikelola lewat " +
+                            "Pengaturan, tidak perlu diinstall manual."
+                    }
+                    space.cloneCount(imported.packageName) >=
+                        Space.MAX_COPIES_PER_APP -> {
+                        message = "${imported.label} sudah ada " +
+                            "${Space.MAX_COPIES_PER_APP} salinan (maksimal)."
+                    }
+                    else -> {
+                        message = null
+                        pendingImport = imported
+                    }
+                }
+            }.onFailure {
+                message = it.message ?: "File APK tidak bisa dibaca."
+            }
+        }
+    }
+
+    fun cancelImport() {
+        pendingImport = null
+    }
+
+    /** Menginstall APK yang sudah dikonfirmasi ke dalam freespace. */
+    fun confirmImport(onAdded: () -> Unit = {}) {
+        val imported = pendingImport ?: return
+        pendingImport = null
+        val count = space.cloneCount(imported.packageName)
+        val clone = CloneApp(
+            instanceId = UUID.randomUUID().toString(),
+            packageName = imported.packageName,
+            label = imported.label,
+            abi = imported.abi,
+            userId = space.nextCloneUserId,
+            copyNumber = count + 1
+        )
+        busy = true
+        message = "Menginstall ${imported.label} ke freespace…"
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                val installed = BlackBoxEngine.importApk(
+                    context, clone.userId, imported.apkPaths
+                )
+                if (installed.isFailure) {
+                    installed
+                } else {
+                    val google = BlackBoxEngine.applyGoogleMode(
+                        context, space, clone.userId
+                    )
+                    if (google.isFailure) {
+                        google.map { }
+                    } else {
+                        BlackBoxEngine.applyMetaServices(
+                            context, space, clone.userId, clone.packageName
+                        ).map { }
+                    }
+                }
+            }
+            busy = false
+            if (result.isSuccess) {
+                updateSpace(
+                    space.copy(
+                        clones = space.clones + clone,
+                        nextCloneUserId = space.nextCloneUserId + 1
+                    )
+                )
+                message = if (imported.needsNewerAndroid) {
+                    "${imported.label} terinstall. Ia meminta Android " +
+                        "lebih baru, jadi kalau crash saat dibuka, berarti " +
+                        "ia memakai API yang belum ada di perangkat ini."
+                } else {
+                    "${imported.label} terinstall di freespace."
+                }
+                onAdded()
+            } else {
+                message = result.exceptionOrNull()?.message
+                    ?: "Gagal menginstall ${imported.label}"
             }
         }
     }

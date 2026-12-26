@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -21,7 +22,11 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +50,11 @@ fun AddAppScreen(
     onAdded: () -> Unit
 ) {
     var search by remember { mutableStateOf("") }
+    val apkPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        state.prepareImport(uris)
+    }
     val filteredApps = state.installedApps.filter {
         search.isBlank() ||
             it.label.contains(search, ignoreCase = true) ||
@@ -64,6 +74,52 @@ fun AddAppScreen(
                 subtitle = "Aplikasi yang sama bisa di-clone sampai " +
                     "${Space.MAX_COPIES_PER_APP} kali."
             )
+        }
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                        .copy(alpha = 0.55f)
+                )
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        "Install dari file APK",
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Install aplikasi langsung ke freespace dari file, " +
+                            "tanpa harus terinstall di HP. Aplikasi yang " +
+                            "meminta Android lebih baru tetap bisa dicoba; " +
+                            "kalau ia memakai API baru, ia bisa crash saat " +
+                            "dibuka. Untuk aplikasi split, pilih base APK " +
+                            "dan semua split-nya sekaligus.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = {
+                            apkPicker.launch(
+                                arrayOf(
+                                    "application/vnd.android.package-archive",
+                                    "application/octet-stream",
+                                    "application/zip"
+                                )
+                            )
+                        },
+                        enabled = !state.busy
+                    ) {
+                        Icon(
+                            Icons.Rounded.FolderOpen,
+                            contentDescription = null
+                        )
+                        Spacer(Modifier.padding(horizontal = 4.dp))
+                        Text("Pilih file APK")
+                    }
+                }
+            }
         }
         item {
             OutlinedTextField(
@@ -155,4 +211,67 @@ fun AddAppScreen(
 
         item { Spacer(Modifier.height(16.dp)) }
     }
+
+    val pending = state.pendingImport
+    if (pending != null) {
+        AlertDialog(
+            onDismissRequest = state::cancelImport,
+            title = { Text("Install ${pending.label}?") },
+            text = {
+                Text(
+                    buildString {
+                        append(pending.packageName)
+                        append("\nButuh minimal ")
+                        append(androidVersionName(pending.minSdk))
+                        append(" (API ${pending.minSdk}); HP ini ")
+                        append(androidVersionName(pending.deviceSdk))
+                        append(" (API ${pending.deviceSdk}).")
+                        if (pending.needsNewerAndroid) {
+                            append(
+                                "\n\nAplikasi ini meminta Android lebih " +
+                                    "baru. freespace tetap bisa " +
+                                    "menginstallnya, dan banyak aplikasi " +
+                                    "tetap berjalan. Tapi kalau ia memakai " +
+                                    "fitur/API Android baru, ia bisa crash " +
+                                    "saat dibuka."
+                            )
+                        }
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = { state.confirmImport(onAdded) },
+                    enabled = !state.busy
+                ) {
+                    Text(
+                        if (pending.needsNewerAndroid) {
+                            "Tetap install"
+                        } else {
+                            "Install"
+                        }
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = state::cancelImport) {
+                    Text("Batal")
+                }
+            }
+        )
+    }
+}
+
+
+/** Nama versi Android dari API level, untuk pesan yang mudah dipahami. */
+private fun androidVersionName(sdk: Int): String = when (sdk) {
+    28 -> "Android 9"
+    29 -> "Android 10"
+    30 -> "Android 11"
+    31, 32 -> "Android 12"
+    33 -> "Android 13"
+    34 -> "Android 14"
+    35 -> "Android 15"
+    36 -> "Android 16"
+    else -> "Android API $sdk"
 }

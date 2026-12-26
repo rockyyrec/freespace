@@ -103,3 +103,15 @@ dan Meta App Installer (`com.facebook.system`) dari host, bila perangkat
 memilikinya (preinstall OEM). Pengaturan ini dapat dimatikan di
 Pengaturan > Meta Services. Perangkat tanpa ketiganya (misalnya Pixel)
 tetap menjalankan clone aplikasi Meta tanpa layanan tersebut.
+
+## Install APK dari file dan Android lebih baru
+
+Aplikasi dapat diinstall langsung ke freespace dari file APK (base +
+split) lewat Tambah aplikasi > Install dari file APK, tanpa harus
+terinstall di host. Installer virtual tidak menolak APK berdasarkan
+minSdk, sehingga aplikasi yang meminta Android lebih baru dari perangkat
+(misalnya minSdk Android 10 di HP Android 9) tetap bisa diinstall dan
+dicoba. Batasnya ada saat runtime: bila aplikasi benar-benar memakai API
+Android baru yang tidak ada di perangkat, ia akan crash saat dibuka.
+freespace menampilkan perbandingan minSdk APK vs Android perangkat
+sebelum install agar pengguna tahu risikonya.
