@@ -90,103 +90,86 @@ object BlackBoxEngine : VirtualEngine {
      * Memastikan ada browser di user virtual ini. Tanpa browser,
      * link login microG (dan link https di clone) tidak bereaksi
      * karena tidak ada aplikasi yang menangani intent VIEW.
+     * Mengembalikan package browser yang terinstall, atau null.
      */
-    fun ensureBrowser(context: Context, userId: Int) {
+    fun ensureBrowser(context: Context, userId: Int): String? {
         ensureUser(userId)
-        val viewIntent = Intent(
-            Intent.ACTION_VIEW, Uri.parse("https://example.com")
-        )
-        val browserPackage = context.packageManager
-            .resolveActivity(viewIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            ?.activityInfo?.packageName
-            ?: return
-        if (browserPackage == context.packageName) return
+        val browserPackage = detectHostBrowser(context) ?: return null
         if (!core().isInstalled(browserPackage, userId)) {
             try {
-                core().installPackageAsUser(browserPackage, userId)
+                val result = core().installPackageAsUser(browserPackage, userId)
+                if (!result.success) return null
             } catch (_: Exception) {
-                return
+                return null
             }
         }
         installDependencies(context, userId, browserPackage)
-    }
-
-    override fun importApk(
-        context: Context,
-        userId: Int,
-        apkPaths: List<String>
-    ): Result<Unit> = runCatching {
-        ensureUser(userId)
-        apkPaths.forEach { path ->
-            val result = core().installPackageAsUser(File(path), userId)
-            check(result.success) {
-                result.msg ?: "Gagal mengimpor APK $path"
+        // WebView selalu dibutuhkan (login microG memakai WebView),
+        // bukan hanya untuk Chrome.
+        BROWSER_DEPENDENCIES.forEach { dep ->
+            val onHost = try {
+                context.packageManager.getPackageInfo(dep, 0)
+                true
+            } catch (_: PackageManager.NameNotFoundException) {
+                false
+            }
+            if (onHost && !core().isInstalled(dep, userId)) {
+                try {
+                    core().installPackageAsUser(dep, userId)
+                } catch (_: Exception) {
+                }
             }
         }
+        return browserPackage
     }
 
-    override fun launchClone(
-        context: Context,
-        userId: Int,
-        packageName: String
-    ): Result<Unit> = runCatching {
-        ensureUser(userId)
-        if (!core().isInstalled(packageName, userId)) {
-            installClone(context, userId, packageName).getOrThrow()
+    /** Browser host: default bila ada, selain itu kandidat pertama. */
+    fun detectHostBrowser(context: Context): String? {
+        val viewIntent = Intent(
+            Intent.ACTION_VIEW, Uri.parse("https://example.com")
+        ).addCategory(Intent.CATEGORY_BROWSABLE)
+        val candidates = context.packageManager
+            .queryIntentActivities(viewIntent, PackageManager.MATCH_ALL)
+            .mapNotNull { it.activityInfo?.packageName }
+            .filter { it != "android" && it != context.packageName }
+            .distinct()
+        val preferred = listOf(
+            "com.android.chrome",
+            "org.mozilla.firefox",
+            "com.brave.browser",
+            "com.opera.browser",
+            "com.microsoft.emmx",
+            "com.sec.android.app.sbrowser"
+        )
+        return preferred.firstOrNull { it in candidates }
+            ?: candidates.firstOrNull()
+    }
+
+    /** Ringkasan diagnostik browser/microG untuk Pengaturan. */
+    fun diagnostics(context: Context): String {
+        val browser = detectHostBrowser(context)
+        val browserInMaster = browser?.let {
+            core().isInstalled(it, MICROG_MASTER_USER)
+        } ?: false
+        val webViews = BROWSER_DEPENDENCIES.filter { dep ->
+            try {
+                context.packageManager.getPackageInfo(dep, 0)
+                true
+            } catch (_: PackageManager.NameNotFoundException) {
+                false
+            }
         }
-        check(core().launchApk(packageName, userId)) {
-            "Gagal menjalankan $packageName"
-        }
-    }
-
-    override fun removeClone(
-        context: Context,
-        userId: Int,
-        packageName: String
-    ): Result<Unit> = runCatching {
-        core().uninstallPackageAsUser(packageName, userId)
-    }
-
-    override fun applyGoogleMode(
-        context: Context,
-        space: Space,
-        userId: Int
-    ): Result<String> = runCatching {
-        ensureUser(userId)
-        when (space.googleMode) {
-            GoogleMode.PLAY_SERVICES -> {
-                if (!core().isSupportGms()) {
-                    error("Perangkat ini tidak memiliki Google Play Services")
-                }
-                // microG virtual dibersihkan dulu agar tidak bentrok paket.
-                if (!core().isInstallGms(userId) &&
-                    core().isInstalled(MicroGInstaller.GMS_PACKAGE, userId)
-                ) {
-                    core().uninstallPackageAsUser(MicroGInstaller.GMS_PACKAGE, userId)
-                    core().uninstallPackageAsUser(MicroGInstaller.VENDING_PACKAGE, userId)
-                }
-                if (!core().isInstallGms(userId)) {
-                    val result = core().installGms(userId)
-                    check(result.success) {
-                        result.msg ?: "Gagal menginstall Play Services ke clone"
-                    }
-                }
-                "Play Services asli terinstall di clone."
-            }
-            GoogleMode.NONE -> {
-                if (core().isInstallGms(userId)) {
-                    core().uninstallGms(userId)
-                }
-                if (core().isInstalled(MicroGInstaller.GMS_PACKAGE, userId)) {
-                    core().uninstallPackageAsUser(MicroGInstaller.GMS_PACKAGE, userId)
-                    core().uninstallPackageAsUser(MicroGInstaller.VENDING_PACKAGE, userId)
-                }
-                "Layanan Google dihapus dari clone."
-            }
-            GoogleMode.MICROG -> {
-                // microG universal: master disinkronkan ke clone ini.
-                syncUniversalMicroG(context, listOf(userId)).getOrThrow()
-            }
+        val accounts = googleAccounts(MICROG_MASTER_USER).size
+        return buildString {
+            append("Browser host: ${browser ?: "tidak terdeteksi"}")
+            append("\nBrowser di microG universal: ")
+            append(if (browserInMaster) "terinstall" else "belum terinstall")
+            append("\nWebView host: ")
+            append(
+                if (webViews.isEmpty()) "tidak ada"
+                else webViews.joinToString(", ")
+            )
+            append("\nAkun Google microG universal: $accounts")
         }
     }
 

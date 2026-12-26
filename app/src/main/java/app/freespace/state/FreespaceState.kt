@@ -54,10 +54,23 @@ class FreespaceState(
     val deviceAbi: DeviceAbi = AbiInspector.deviceAbi()
     val support32Installed: Boolean = InstalledAppsRepository.isSupport32Installed(context)
 
+    /** Diagnostik browser/microG untuk membantu melacak masalah login. */
+    var diagnostics by mutableStateOf("")
+        private set
+
+    fun refreshDiagnostics() {
+        scope.launch {
+            diagnostics = withContext(Dispatchers.IO) {
+                BlackBoxEngine.diagnostics(context)
+            }
+        }
+    }
+
     /** Jumlah paket Meta Services yang ada di perangkat host (0-3). */
     val metaServicesOnDevice: Int = MetaServices.hostPackages(context).size
 
     init {
+        refreshDiagnostics()
         scope.launch {
             installedApps = withContext(Dispatchers.IO) {
                 InstalledAppsRepository.loadInstalledApps(context)
@@ -304,6 +317,7 @@ class FreespaceState(
                 failed
             }
             busy = false
+            refreshDiagnostics()
             message = if (failures == 0) {
                 "Mode Google ${space.googleMode.label} dan Meta Services " +
                     "diterapkan ke ${space.clones.size} clone."

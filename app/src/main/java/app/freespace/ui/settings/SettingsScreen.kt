@@ -297,6 +297,35 @@ fun SettingsScreen(state: FreespaceState) {
                 )
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
+                    Text(
+                        "Diagnostik browser & microG",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        state.diagnostics.ifBlank { "Memeriksa…" },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Button(
+                        onClick = state::refreshDiagnostics,
+                        enabled = !state.busy
+                    ) {
+                        Text("Periksa lagi")
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             Icons.Rounded.PhoneAndroid,
