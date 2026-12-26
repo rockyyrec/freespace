@@ -62,9 +62,10 @@ object ApkImportRepository {
             }
             // Base APK adalah yang tidak punya split name.
             val base = archives.firstOrNull {
-                it.second.applicationInfo.splitNames.isNullOrEmpty()
+                it.second.applicationInfo?.splitNames.isNullOrEmpty()
             } ?: archives.first()
-            val appInfo = base.second.applicationInfo.apply {
+            val appInfo = (base.second.applicationInfo
+                ?: error("APK tidak memiliki informasi aplikasi.")).apply {
                 sourceDir = base.first.absolutePath
                 publicSourceDir = base.first.absolutePath
             }
