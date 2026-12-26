@@ -233,6 +233,7 @@ object BlackBoxEngine : VirtualEngine {
             if (component != null) {
                 val intent = Intent(Intent.ACTION_MAIN).apply {
                     this.component = component
+                    setPackage(packageName)
                     addCategory(Intent.CATEGORY_LAUNCHER)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
@@ -310,11 +311,19 @@ object BlackBoxEngine : VirtualEngine {
         MicroGInstaller.install(context, MICROG_MASTER_USER).getOrThrow()
         // Browser untuk membuka link login microG.
         ensureBrowser(context, MICROG_MASTER_USER)
-        check(
-            core().launchApk(
-                MicroGInstaller.GMS_PACKAGE, MICROG_MASTER_USER
+        // Komponen eksplisit: launch intent generik engine pernah
+        // kehilangan komponen dan membuat MainSettingsActivity crash
+        // di Activity.attach (flattenToString pada null).
+        val intent = Intent().apply {
+            component = ComponentName(
+                MicroGInstaller.GMS_PACKAGE,
+                "org.microg.gms.ui.MainSettingsActivity"
             )
-        ) { "Gagal membuka pengaturan microG" }
+            setPackage(MicroGInstaller.GMS_PACKAGE)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        DebugLog.log("microGSettings", "membuka MainSettingsActivity")
+        core().startActivity(intent, MICROG_MASTER_USER)
     }
 
     override fun syncUniversalMicroG(
