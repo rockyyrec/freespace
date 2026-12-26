@@ -68,6 +68,7 @@ class SpaceRepository(context: Context) {
         put("name", space.name)
         put("googleMode", space.googleMode.name)
         put("metaServicesEnabled", space.metaServicesEnabled)
+        put("copyExternalDataEnabled", space.copyExternalDataEnabled)
         put("nextCloneUserId", space.nextCloneUserId)
         put(
             "microG",
@@ -115,6 +116,7 @@ class SpaceRepository(context: Context) {
                 deviceRegistration = microGJson.optBoolean("deviceRegistration", true)
             ),
             metaServicesEnabled = json.optBoolean("metaServicesEnabled", true),
+            copyExternalDataEnabled = json.optBoolean("copyExternalDataEnabled", true),
             nextCloneUserId = json.optInt("nextCloneUserId", 1),
             clones = List(clonesJson.length()) { index ->
                 val clone = clonesJson.getJSONObject(index)

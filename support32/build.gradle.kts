@@ -12,8 +12,8 @@ android {
         applicationId = "app.freespace.support32"
         minSdk = 24
         targetSdk = 28
-        versionCode = 6
-        versionName = "0.4.0"
+        versionCode = 7
+        versionName = "0.4.1"
 
         // APK pendamping khusus host clone 32-bit.
         ndk {

@@ -246,6 +246,44 @@ fun SettingsScreen(state: FreespaceState) {
                 )
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
+                    Text(
+                        "Data clone",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Clone mulai dengan data baru dan akun terpisah. " +
+                            "Resource eksternal (Android/data dan " +
+                            "Android/obb) dapat disalin dari aplikasi " +
+                            "asli saat clone dibuat, agar game besar " +
+                            "seperti Mobile Legends tidak mengunduh ulang " +
+                            "datanya. Login/akun tetap harus masuk lagi " +
+                            "di clone. Penyalinan memakai ruang " +
+                            "penyimpanan tambahan sebesar data tersebut.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    MicroGSwitch(
+                        label = "Salin data eksternal saat clone dibuat",
+                        checked = space.copyExternalDataEnabled,
+                        onCheckedChange = {
+                            state.updateSpace(
+                                space.copy(copyExternalDataEnabled = it)
+                            )
+                        }
+                    )
+                }
+            }
+        }
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             Icons.Rounded.PhoneAndroid,

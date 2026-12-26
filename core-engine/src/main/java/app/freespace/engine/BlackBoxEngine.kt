@@ -1,7 +1,9 @@
 package app.freespace.engine
 
 import android.content.Context
+import android.os.Environment
 import top.niunaijun.blackbox.BlackBoxCore
+import top.niunaijun.blackbox.core.env.BEnvironment
 import java.io.File
 
 /**
@@ -117,6 +119,49 @@ object BlackBoxEngine : VirtualEngine {
                 MicroGInstaller.install(context, userId).getOrThrow()
             }
         }
+    }
+
+    override fun copyExternalData(
+        context: Context,
+        userId: Int,
+        packageName: String
+    ): Result<Long> = runCatching {
+        ensureUser(userId)
+        val externalRoot = Environment.getExternalStorageDirectory()
+        var copied = 0L
+        val pairs = listOf(
+            File(externalRoot, "Android/data/$packageName") to
+                BEnvironment.getExternalDataDir(packageName, userId),
+            File(externalRoot, "Android/obb/$packageName") to
+                BEnvironment.getExternalObbDir(packageName, userId)
+        )
+        pairs.forEach { (source, target) ->
+            if (source.isDirectory && source.canRead()) {
+                copied += copyRecursively(source, target)
+            }
+        }
+        copied
+    }
+
+    private fun copyRecursively(source: File, target: File): Long {
+        var copied = 0L
+        if (source.isDirectory) {
+            target.mkdirs()
+            source.listFiles()?.forEach { child ->
+                copied += copyRecursively(child, File(target, child.name))
+            }
+        } else if (source.isFile && source.canRead()) {
+            target.parentFile?.mkdirs()
+            // Lewati file yang sudah sama ukurannya (salin ulang cepat).
+            if (!target.exists() || target.length() != source.length()) {
+                source.inputStream().use { input ->
+                    target.outputStream().use { output ->
+                        copied += input.copyTo(output)
+                    }
+                }
+            }
+        }
+        return copied
     }
 
     override fun applyMetaServices(

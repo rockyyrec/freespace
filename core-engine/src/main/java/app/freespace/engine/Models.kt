@@ -55,6 +55,8 @@ data class Space(
     val microG: MicroGConfig = MicroGConfig(),
     /** Install Meta Services ke clone aplikasi Meta bila host memilikinya. */
     val metaServicesEnabled: Boolean = true,
+    /** Salin Android/data + Android/obb host saat clone dibuat. */
+    val copyExternalDataEnabled: Boolean = true,
     val clones: List<CloneApp> = emptyList(),
     /** Penghitung user virtual berikutnya; tidak pernah dipakai ulang. */
     val nextCloneUserId: Int = 1

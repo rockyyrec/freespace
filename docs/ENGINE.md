@@ -115,3 +115,18 @@ dicoba. Batasnya ada saat runtime: bila aplikasi benar-benar memakai API
 Android baru yang tidak ada di perangkat, ia akan crash saat dibuka.
 freespace menampilkan perbandingan minSdk APK vs Android perangkat
 sebelum install agar pengguna tahu risikonya.
+
+## Akun microG dan data clone
+
+Proxy akun mock upstream (`GoogleAccountManagerProxy`) tidak dipasang:
+ia mengembalikan akun Google palsu dan tipe hasil yang salah untuk
+addAccount/getAuthToken sehingga microG tidak bisa menambah akun. Akun
+virtual ditangani `IAccountManagerProxy` + `BAccountManager`, dan
+permission akun/sync ditambahkan ke manifest.
+
+Clone mulai dengan data internal baru (akun terpisah). Saat clone dibuat,
+data eksternal host (`Android/data/<pkg>` dan `Android/obb/<pkg>`)
+disalin ke user virtual clone bila pengaturan "Salin data eksternal"
+aktif dan datanya dapat dibaca, agar game besar tidak mengunduh ulang
+resource. Di Android versi baru akses ke Android/data aplikasi lain
+terbatas, sehingga penyalinan bisa terlewat.

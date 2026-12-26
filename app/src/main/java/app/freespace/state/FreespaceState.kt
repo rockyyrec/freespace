@@ -102,6 +102,13 @@ class FreespaceState(
                 if (installed.isFailure) {
                     installed
                 } else {
+                    // Salin resource eksternal host (mis. data Mobile
+                    // Legends) agar clone tidak download ulang.
+                    if (space.copyExternalDataEnabled) {
+                        BlackBoxEngine.copyExternalData(
+                            context, clone.userId, clone.packageName
+                        )
+                    }
                     // Mode Google dan Meta Services langsung diterapkan
                     // agar clone siap dipakai.
                     val google = BlackBoxEngine.applyGoogleMode(

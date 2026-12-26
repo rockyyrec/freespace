@@ -139,7 +139,11 @@ public class HookManager {
             addInjector(new GmsProxy());
             addInjector(new LevelDbProxy());
             addInjector(new DeviceIdProxy());
-            addInjector(new GoogleAccountManagerProxy());
+            // GoogleAccountManagerProxy upstream SENGAJA tidak dipasang:
+            // ia mengembalikan akun Google mock dan tipe hasil yang salah
+            // untuk addAccount/getAuthToken, sehingga microG tidak bisa
+            // menambah akun. Akun virtual ditangani IAccountManagerProxy
+            // + BAccountManager.
             addInjector(new AuthenticationProxy());
             addInjector(new AndroidIdProxy());
             addInjector(new AudioPermissionProxy());

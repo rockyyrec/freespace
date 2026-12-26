@@ -39,6 +39,19 @@ interface VirtualEngine {
      * menginstall layanan Meta host (bila ada) untuk clone aplikasi Meta,
      * atau menghapusnya bila pengaturan dimatikan.
      */
+    /**
+     * Menyalin data eksternal host (Android/data dan Android/obb)
+     * aplikasi ke user virtual clone, agar game besar seperti Mobile
+     * Legends tidak perlu mengunduh ulang resource-nya. Data internal
+     * (login/akun) tidak disalin karena tidak dapat diakses host.
+     * Mengembalikan jumlah byte yang disalin.
+     */
+    fun copyExternalData(
+        context: Context,
+        userId: Int,
+        packageName: String
+    ): Result<Long>
+
     fun applyMetaServices(
         context: Context,
         space: Space,
