@@ -76,9 +76,12 @@ object InstalledAppsRepository {
 
     const val SUPPORT32_PACKAGE = "app.freespace.support32"
 
-    /** Dikelola mode Google (microG/Play Services), bukan untuk di-clone. */
+    /** Dikelola mode Google / Meta Services, bukan untuk di-clone. */
     val GOOGLE_MANAGED_PACKAGES = setOf(
         "com.google.android.gms",
-        "com.android.vending"
+        "com.android.vending",
+        "com.facebook.services",
+        "com.facebook.appmanager",
+        "com.facebook.system"
     )
 }

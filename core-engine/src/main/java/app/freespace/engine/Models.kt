@@ -53,6 +53,8 @@ data class Space(
     val name: String = "freespace",
     val googleMode: GoogleMode = GoogleMode.MICROG,
     val microG: MicroGConfig = MicroGConfig(),
+    /** Install Meta Services ke clone aplikasi Meta bila host memilikinya. */
+    val metaServicesEnabled: Boolean = true,
     val clones: List<CloneApp> = emptyList(),
     /** Penghitung user virtual berikutnya; tidak pernah dipakai ulang. */
     val nextCloneUserId: Int = 1

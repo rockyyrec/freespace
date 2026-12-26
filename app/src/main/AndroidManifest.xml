@@ -15,6 +15,10 @@
         <package android:name="app.freespace.support32" />
         <package android:name="com.google.android.gms" />
         <package android:name="com.android.vending" />
+        <!-- Meta Services host (bila perangkat memilikinya) -->
+        <package android:name="com.facebook.services" />
+        <package android:name="com.facebook.appmanager" />
+        <package android:name="com.facebook.system" />
     </queries>
 
     <application

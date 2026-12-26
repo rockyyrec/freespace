@@ -118,4 +118,42 @@ object BlackBoxEngine : VirtualEngine {
             }
         }
     }
+
+    override fun applyMetaServices(
+        context: Context,
+        space: Space,
+        userId: Int,
+        clonePackageName: String
+    ): Result<String> = runCatching {
+        ensureUser(userId)
+        if (!space.metaServicesEnabled) {
+            MetaServices.PACKAGES.forEach { pkg ->
+                if (core().isInstalled(pkg, userId)) {
+                    core().uninstallPackageAsUser(pkg, userId)
+                }
+            }
+            return@runCatching "Meta Services dihapus dari clone."
+        }
+        if (!MetaServices.isMetaApp(clonePackageName)) {
+            return@runCatching "Bukan aplikasi Meta; Meta Services tidak diperlukan."
+        }
+        val hostPackages = MetaServices.hostPackages(context)
+        if (hostPackages.isEmpty()) {
+            // Perangkat seperti Pixel tidak punya Meta Services preinstall;
+            // aplikasi Meta tetap berjalan tanpanya.
+            return@runCatching "Perangkat ini tidak memiliki Meta Services; " +
+                "clone aplikasi Meta tetap berjalan tanpanya."
+        }
+        var installed = 0
+        hostPackages.forEach { pkg ->
+            if (!core().isInstalled(pkg, userId)) {
+                val result = core().installPackageAsUser(pkg, userId)
+                check(result.success) {
+                    result.msg ?: "Gagal menginstall $pkg ke clone"
+                }
+            }
+            installed++
+        }
+        "Meta Services ($installed paket) terinstall di clone."
+    }
 }

@@ -93,3 +93,13 @@ LauncherActivity splash bawaan BlackBox dimatikan
 (`isEnableLauncherActivity() = false`) agar membuka clone yang sudah
 berjalan melanjutkan task/sesi sebelumnya, bukan membuka sesi baru yang
 stuck di splash screen.
+
+## Meta Services
+
+Clone aplikasi keluarga Meta (Facebook, Messenger, Instagram, Threads,
+WhatsApp, dan lainnya) ikut menerima Meta Services
+(`com.facebook.services`), Meta App Manager (`com.facebook.appmanager`),
+dan Meta App Installer (`com.facebook.system`) dari host, bila perangkat
+memilikinya (preinstall OEM). Pengaturan ini dapat dimatikan di
+Pengaturan > Meta Services. Perangkat tanpa ketiganya (misalnya Pixel)
+tetap menjalankan clone aplikasi Meta tanpa layanan tersebut.

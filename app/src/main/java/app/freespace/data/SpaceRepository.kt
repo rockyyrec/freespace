@@ -67,6 +67,7 @@ class SpaceRepository(context: Context) {
         put("id", space.id)
         put("name", space.name)
         put("googleMode", space.googleMode.name)
+        put("metaServicesEnabled", space.metaServicesEnabled)
         put("nextCloneUserId", space.nextCloneUserId)
         put(
             "microG",
@@ -113,6 +114,7 @@ class SpaceRepository(context: Context) {
                 location = microGJson.optBoolean("location", true),
                 deviceRegistration = microGJson.optBoolean("deviceRegistration", true)
             ),
+            metaServicesEnabled = json.optBoolean("metaServicesEnabled", true),
             nextCloneUserId = json.optInt("nextCloneUserId", 1),
             clones = List(clonesJson.length()) { index ->
                 val clone = clonesJson.getJSONObject(index)
@@ -139,7 +141,11 @@ class SpaceRepository(context: Context) {
         const val KEY_SPACES = "spaces_json"
         val GOOGLE_MANAGED_PACKAGES = setOf(
             "com.google.android.gms",
-            "com.android.vending"
+            "com.android.vending",
+            // Meta Services dikelola pengaturan, bukan untuk di-clone.
+            "com.facebook.services",
+            "com.facebook.appmanager",
+            "com.facebook.system"
         )
     }
 }

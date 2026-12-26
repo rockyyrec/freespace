@@ -190,6 +190,62 @@ fun SettingsScreen(state: FreespaceState) {
                 )
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
+                    Text(
+                        "Meta Services",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Untuk clone Facebook, Instagram, WhatsApp, " +
+                            "Messenger, dan Threads: Meta Services, Meta " +
+                            "App Manager, dan Meta App Installer dari " +
+                            "perangkat ikut diinstall ke dalam clone agar " +
+                            "login dan notifikasi lintas aplikasi Meta " +
+                            "tetap kompatibel.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (state.metaServicesOnDevice > 0) {
+                            "Terdeteksi ${state.metaServicesOnDevice} dari 3 " +
+                                "paket Meta Services di perangkat ini."
+                        } else {
+                            "Perangkat ini tidak memiliki Meta Services " +
+                                "preinstall. Clone aplikasi Meta tetap " +
+                                "berjalan tanpanya."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    MicroGSwitch(
+                        label = "Install Meta Services ke clone aplikasi Meta",
+                        checked = space.metaServicesEnabled,
+                        onCheckedChange = {
+                            state.updateSpace(
+                                space.copy(metaServicesEnabled = it)
+                            )
+                        }
+                    )
+                    Text(
+                        "Clone baru langsung mengikuti pengaturan ini. " +
+                            "Untuk clone yang sudah ada, gunakan tombol " +
+                            "\"Terapkan ke semua clone\" di atas.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             Icons.Rounded.PhoneAndroid,

@@ -33,4 +33,16 @@ interface VirtualEngine {
      * Play Services asli, atau tanpa Google.
      */
     fun applyGoogleMode(context: Context, space: Space, userId: Int): Result<String>
+
+    /**
+     * Menerapkan pengaturan Meta Services ke satu user virtual clone:
+     * menginstall layanan Meta host (bila ada) untuk clone aplikasi Meta,
+     * atau menghapusnya bila pengaturan dimatikan.
+     */
+    fun applyMetaServices(
+        context: Context,
+        space: Space,
+        userId: Int,
+        clonePackageName: String
+    ): Result<String>
 }

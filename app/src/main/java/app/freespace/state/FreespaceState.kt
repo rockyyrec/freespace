@@ -12,6 +12,7 @@ import app.freespace.engine.BlackBoxEngine
 import app.freespace.engine.CloneApp
 import app.freespace.engine.DeviceAbi
 import app.freespace.engine.GoogleMode
+import app.freespace.engine.MetaServices
 import app.freespace.engine.MicroGInstaller
 import app.freespace.engine.Space
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +47,9 @@ class FreespaceState(
     val deviceAbi: DeviceAbi = AbiInspector.deviceAbi()
     val support32Installed: Boolean = InstalledAppsRepository.isSupport32Installed(context)
 
+    /** Jumlah paket Meta Services yang ada di perangkat host (0-3). */
+    val metaServicesOnDevice: Int = MetaServices.hostPackages(context).size
+
     init {
         scope.launch {
             installedApps = withContext(Dispatchers.IO) {
@@ -63,8 +67,8 @@ class FreespaceState(
     /** Menambah satu salinan clone; maksimal 5 salinan per aplikasi. */
     fun addClone(app: InstalledApp, onAdded: () -> Unit = {}) {
         if (app.packageName in InstalledAppsRepository.GOOGLE_MANAGED_PACKAGES) {
-            message = "Play Store dan Play Services dikelola lewat mode Google " +
-                "di Pengaturan, tidak perlu di-clone."
+            message = "Layanan Google dan Meta dikelola lewat Pengaturan, " +
+                "tidak perlu di-clone."
             return
         }
         val count = space.cloneCount(app.packageName)
@@ -91,9 +95,18 @@ class FreespaceState(
                 if (installed.isFailure) {
                     installed
                 } else {
-                    // Mode Google langsung diterapkan agar clone siap dipakai.
-                    BlackBoxEngine.applyGoogleMode(context, space, clone.userId)
-                        .map { }
+                    // Mode Google dan Meta Services langsung diterapkan
+                    // agar clone siap dipakai.
+                    val google = BlackBoxEngine.applyGoogleMode(
+                        context, space, clone.userId
+                    )
+                    if (google.isFailure) {
+                        google.map { }
+                    } else {
+                        BlackBoxEngine.applyMetaServices(
+                            context, space, clone.userId, clone.packageName
+                        ).map { }
+                    }
                 }
             }
             busy = false
@@ -139,7 +152,7 @@ class FreespaceState(
         }
     }
 
-    /** Menerapkan mode Google ke semua clone yang ada. */
+    /** Menerapkan mode Google dan Meta Services ke semua clone yang ada. */
     fun applyGoogleModeToAll() {
         if (space.clones.isEmpty()) {
             message = "Belum ada clone. Tambahkan aplikasi dulu lewat tombol +."
@@ -155,16 +168,21 @@ class FreespaceState(
         scope.launch {
             val failures = withContext(Dispatchers.IO) {
                 space.clones.count { clone ->
-                    BlackBoxEngine.applyGoogleMode(context, space, clone.userId)
-                        .isFailure
+                    val google = BlackBoxEngine.applyGoogleMode(
+                        context, space, clone.userId
+                    )
+                    val meta = BlackBoxEngine.applyMetaServices(
+                        context, space, clone.userId, clone.packageName
+                    )
+                    google.isFailure || meta.isFailure
                 }
             }
             busy = false
             message = if (failures == 0) {
-                "Mode Google ${space.googleMode.label} diterapkan ke " +
-                    "${space.clones.size} clone."
+                "Mode Google ${space.googleMode.label} dan Meta Services " +
+                    "diterapkan ke ${space.clones.size} clone."
             } else {
-                "Mode Google diterapkan, tetapi $failures clone gagal. " +
+                "Pengaturan diterapkan, tetapi $failures clone gagal. " +
                     "Coba lagi ya."
             }
         }
