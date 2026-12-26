@@ -173,6 +173,85 @@ object BlackBoxEngine : VirtualEngine {
         }
     }
 
+    override fun importApk(
+        context: Context,
+        userId: Int,
+        apkPaths: List<String>
+    ): Result<Unit> = runCatching {
+        ensureUser(userId)
+        apkPaths.forEach { path ->
+            val result = core().installPackageAsUser(File(path), userId)
+            check(result.success) {
+                result.msg ?: "Gagal mengimpor APK $path"
+            }
+        }
+    }
+
+    override fun launchClone(
+        context: Context,
+        userId: Int,
+        packageName: String
+    ): Result<Unit> = runCatching {
+        ensureUser(userId)
+        if (!core().isInstalled(packageName, userId)) {
+            installClone(context, userId, packageName).getOrThrow()
+        }
+        check(core().launchApk(packageName, userId)) {
+            "Gagal menjalankan $packageName"
+        }
+    }
+
+    override fun removeClone(
+        context: Context,
+        userId: Int,
+        packageName: String
+    ): Result<Unit> = runCatching {
+        core().uninstallPackageAsUser(packageName, userId)
+    }
+
+    override fun applyGoogleMode(
+        context: Context,
+        space: Space,
+        userId: Int
+    ): Result<String> = runCatching {
+        ensureUser(userId)
+        when (space.googleMode) {
+            GoogleMode.PLAY_SERVICES -> {
+                if (!core().isSupportGms()) {
+                    error("Perangkat ini tidak memiliki Google Play Services")
+                }
+                // microG virtual dibersihkan dulu agar tidak bentrok paket.
+                if (!core().isInstallGms(userId) &&
+                    core().isInstalled(MicroGInstaller.GMS_PACKAGE, userId)
+                ) {
+                    core().uninstallPackageAsUser(MicroGInstaller.GMS_PACKAGE, userId)
+                    core().uninstallPackageAsUser(MicroGInstaller.VENDING_PACKAGE, userId)
+                }
+                if (!core().isInstallGms(userId)) {
+                    val result = core().installGms(userId)
+                    check(result.success) {
+                        result.msg ?: "Gagal menginstall Play Services ke clone"
+                    }
+                }
+                "Play Services asli terinstall di clone."
+            }
+            GoogleMode.NONE -> {
+                if (core().isInstallGms(userId)) {
+                    core().uninstallGms(userId)
+                }
+                if (core().isInstalled(MicroGInstaller.GMS_PACKAGE, userId)) {
+                    core().uninstallPackageAsUser(MicroGInstaller.GMS_PACKAGE, userId)
+                    core().uninstallPackageAsUser(MicroGInstaller.VENDING_PACKAGE, userId)
+                }
+                "Layanan Google dihapus dari clone."
+            }
+            GoogleMode.MICROG -> {
+                // microG universal: master disinkronkan ke clone ini.
+                syncUniversalMicroG(context, listOf(userId)).getOrThrow()
+            }
+        }
+    }
+
     /** User virtual master microG universal. */
     private const val MICROG_MASTER_USER = 0
 
