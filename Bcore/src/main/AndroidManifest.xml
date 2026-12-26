@@ -14,6 +14,9 @@
          yang benar-benar dibutuhkan freespace dan clone pada umumnya,
          agar aplikasi tidak terdeteksi sebagai risk app. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Dibutuhkan engine untuk moveTaskToFront saat membuka
+         activity clone/microG; tanpa ini startActivity gagal diam-diam. -->
+    <uses-permission android:name="android.permission.REORDER_TASKS" />
     <!-- Akun Google/microG di dalam clone -->
     <uses-permission android:name="android.permission.GET_ACCOUNTS" />
     <uses-permission android:name="android.permission.MANAGE_ACCOUNTS" />
