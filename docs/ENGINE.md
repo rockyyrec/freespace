@@ -140,3 +140,12 @@ sekali, lalu "Terapkan ke semua clone" menyinkronkan data microG dan
 akun Google master ke user virtual tiap clone (termasuk clone baru saat
 dibuat). Akun lama dari clone yang sudah terlanjur login diadopsi
 menjadi akun universal bila master masih kosong.
+
+## Browser di dalam clone
+
+Link login microG membuka intent VIEW https; tanpa browser di user
+virtual, ketukan link tidak bereaksi. freespace menginstall browser
+default host (beserta dependensi Trichrome/WebView bila ada) ke user
+master microG dan tiap clone saat sinkronisasi microG universal.
+Clone Chrome juga ikut menginstall dependensi Trichrome/WebView-nya
+agar bisa dibuka.

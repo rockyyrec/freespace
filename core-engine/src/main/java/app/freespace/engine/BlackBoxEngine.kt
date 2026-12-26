@@ -1,6 +1,9 @@
 package app.freespace.engine
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.accounts.IAccountManagerResponse
 import android.os.Bundle
 import android.os.Environment
@@ -44,6 +47,68 @@ object BlackBoxEngine : VirtualEngine {
                 result.msg ?: "Gagal menginstall clone $packageName"
             }
         }
+        // Chrome/WebView membutuhkan library pendamping (Trichrome)
+        // di user virtual yang sama, kalau tidak ia gagal dibuka.
+        installDependencies(context, userId, packageName)
+    }
+
+    private val BROWSER_DEPENDENCIES = listOf(
+        "com.google.android.trichromelibrary",
+        "com.google.android.webview",
+        "com.android.webview",
+        "com.google.android.trichromelibrary_6432"
+    )
+
+    private fun installDependencies(
+        context: Context,
+        userId: Int,
+        packageName: String
+    ) {
+        val needsBrowserDeps = packageName.contains("chrome") ||
+            packageName.contains("webview") ||
+            packageName in BROWSER_DEPENDENCIES
+        if (!needsBrowserDeps) return
+        BROWSER_DEPENDENCIES.forEach { dep ->
+            if (dep == packageName) return@forEach
+            val onHost = try {
+                context.packageManager.getPackageInfo(dep, 0)
+                true
+            } catch (_: PackageManager.NameNotFoundException) {
+                false
+            }
+            if (onHost && !core().isInstalled(dep, userId)) {
+                try {
+                    core().installPackageAsUser(dep, userId)
+                } catch (_: Exception) {
+                    // Dependensi opsional; clone utama tetap terinstall.
+                }
+            }
+        }
+    }
+
+    /**
+     * Memastikan ada browser di user virtual ini. Tanpa browser,
+     * link login microG (dan link https di clone) tidak bereaksi
+     * karena tidak ada aplikasi yang menangani intent VIEW.
+     */
+    fun ensureBrowser(context: Context, userId: Int) {
+        ensureUser(userId)
+        val viewIntent = Intent(
+            Intent.ACTION_VIEW, Uri.parse("https://example.com")
+        )
+        val browserPackage = context.packageManager
+            .resolveActivity(viewIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            ?.activityInfo?.packageName
+            ?: return
+        if (browserPackage == context.packageName) return
+        if (!core().isInstalled(browserPackage, userId)) {
+            try {
+                core().installPackageAsUser(browserPackage, userId)
+            } catch (_: Exception) {
+                return
+            }
+        }
+        installDependencies(context, userId, browserPackage)
     }
 
     override fun importApk(
@@ -133,6 +198,8 @@ object BlackBoxEngine : VirtualEngine {
     ): Result<Unit> = runCatching {
         ensureUser(MICROG_MASTER_USER)
         MicroGInstaller.install(context, MICROG_MASTER_USER).getOrThrow()
+        // Browser untuk membuka link login microG.
+        ensureBrowser(context, MICROG_MASTER_USER)
         check(
             core().launchApk(
                 MicroGInstaller.GMS_PACKAGE, MICROG_MASTER_USER
@@ -146,6 +213,8 @@ object BlackBoxEngine : VirtualEngine {
     ): Result<String> = runCatching {
         ensureUser(MICROG_MASTER_USER)
         MicroGInstaller.install(context, MICROG_MASTER_USER).getOrThrow()
+        // Browser untuk membuka link login microG.
+        ensureBrowser(context, MICROG_MASTER_USER)
         val targets = cloneUserIds.distinct()
             .filter { it != MICROG_MASTER_USER }
         targets.forEach { ensureUser(it) }
@@ -167,6 +236,7 @@ object BlackBoxEngine : VirtualEngine {
         val accounts = googleAccounts(MICROG_MASTER_USER)
         targets.forEach { userId ->
             MicroGInstaller.install(context, userId).getOrThrow()
+            ensureBrowser(context, userId)
             copyMicroGData(MICROG_MASTER_USER, userId)
             accounts.forEach { account ->
                 copyAccount(account, MICROG_MASTER_USER, userId)

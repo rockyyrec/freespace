@@ -13,8 +13,8 @@ android {
         minSdk = 24
         // Dipin rendah demi kompatibilitas hidden API engine virtualisasi.
         targetSdk = 28
-        versionCode = 8
-        versionName = "0.5.0"
+        versionCode = 9
+        versionName = "0.5.1"
 
         // Aplikasi utama freespace adalah host 64-bit.
         ndk {
