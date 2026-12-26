@@ -67,7 +67,7 @@ object DebugLog {
     fun dumpLogcat() {
         try {
             val process = Runtime.getRuntime().exec(
-                arrayOf("logcat", "-d", "-t", "800")
+                arrayOf("logcat", "-d", "-t", "2000", "*:W")
             )
             val text = process.inputStream.bufferedReader().readText()
             log("logcat", "---- logcat dump ----\n$text")

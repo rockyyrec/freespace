@@ -1,5 +1,6 @@
 package app.freespace.engine
 
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -211,6 +212,10 @@ object BlackBoxEngine : VirtualEngine {
         if (!core().isInstalled(packageName, userId)) {
             installClone(context, userId, packageName).getOrThrow()
         }
+        // Clone lama (mis. Chrome) mungkin dibuat sebelum dependensinya
+        // ikut terinstall; pastikan lagi setiap mau dibuka.
+        installDependencies(context, userId, packageName)
+        ensureBrowser(context, userId)
         val launched = core().launchApk(packageName, userId)
         DebugLog.log(
             "launchClone",
